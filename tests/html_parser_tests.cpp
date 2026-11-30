@@ -5,11 +5,12 @@
 #include "browserdirector/css/parser.hpp"
 #include "browserdirector/css/selector.hpp"
 #include "browserdirector/css/style.hpp"
+#include "browserdirector/css/tokenizer.hpp"
 #include <cassert>
 #include <iostream>
 int main(){
  using namespace browserdirector;using namespace browserdirector::html;
- Parser parser;auto doc=parser.parse("<html><title>Old Web</title><body><div id='main' class='panel'><p class='intro'>Hello <b>world</b></p><a href='/next'>page</a></div></body></html>");
+ Parser parser;auto doc=parser.parse("<html><title>Old Web</title><body><div id='main' class='panel'><p class='intro'>Hello <b style='color: green'>world</b></p><a href='/next'>page</a></div></body></html>");
  const Node* title=doc->first_element("title");assert(title&&title->text_content()=="Old Web");
  const Node* anchor=doc->first_element("a");assert(anchor&&anchor->attribute("href")=="/next"&&anchor->text_content()=="page");
  const auto base=parse_url("http://example.com/archive/index.html");assert(base.valid()&&base.is_http());
@@ -17,12 +18,14 @@ int main(){
  assert(resolve_url(base,"/news").request_target()=="/news");
  network::HttpResponse response;response.headers.push_back({"Content-Type","text/html; charset=utf-8"});response.status_code=200;assert(response.header("content-type")=="text/html; charset=utf-8"&&response.successful());
  const ResourceLoader loader;const auto invalid_page=loader.load("not-a-url");assert(!invalid_page.error.empty());
- css::Parser css_parser;auto sheet=css_parser.parse("#main { color: navy; } .intro { font-weight: bold; margin: 2px; } div p { color: red; }");
- assert(sheet.rules.size()==3);const Node* div=doc->first_element("div");const Node* p=doc->first_element("p");
- assert(div&&p&&css::matches_selector(*div,"#main.panel")&&css::matches_selector(*p,"div p"));
+ css::Tokenizer tokenizer("font-size: 12px; content: 'retro'; color: #123456;");
+ const auto tokens=tokenizer.tokenize();bool saw_dimension=false,saw_string=false;for(const auto& token:tokens){saw_dimension|=token.type==css::TokenType::Dimension;saw_string|=token.type==css::TokenType::String;}assert(saw_dimension&&saw_string);
+ css::Parser css_parser;auto sheet=css_parser.parse("#main { color: navy; } .intro { font-weight: bold; margin: 2px; } div p { color: red; } b { color: blue !important; }");
+ assert(sheet.rules.size()==4);const Node* div=doc->first_element("div");const Node* p=doc->first_element("p");const Node* bold=doc->first_element("b");
+ assert(div&&p&&bold&&css::matches_selector(*div,"#main.panel")&&css::matches_selector(*p,"div p")&&css::matches_selector(*p,"div > p"));
  assert(css::selector_specificity("#main.panel").ids==1);
- css::StyleEngine styles;auto computed=styles.compute(*doc,{sheet});bool found=false;
- for(const auto& item:computed)if(item.node==p){found=true;assert(item.properties.at("color")=="red");assert(item.properties.at("font-weight")=="bold");}
- assert(found);
- std::cout<<"BrowserDirector tests passed\\n";
+ css::StyleEngine styles;auto computed=styles.compute(*doc,{sheet});bool found=false,important_found=false;
+ for(const auto& item:computed){if(item.node==p){found=true;assert(item.properties.at("color")=="red");assert(item.properties.at("font-weight")=="bold");}if(item.node==bold){important_found=true;assert(item.properties.at("color")=="blue");}}
+ assert(found&&important_found);
+ std::cout<<"BrowserDirector tests passed\n";
 }
