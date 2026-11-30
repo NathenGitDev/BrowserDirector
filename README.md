@@ -8,7 +8,7 @@ BrowserDirector is an experimental C++20 browser-engine project focused on the e
 - CSS tokenizer, rule/declaration parser, selector matching, specificity, cascade, and inherited computed properties
 - Inline <style> blocks and linked <link rel="stylesheet"> resources (bounded to 16 sheets and 1 MiB per sheet)
 - Local HTML inspection and regression tests
-CSS currently computes style values; it does not yet perform box layout, painting, image rendering, or font shaping. Selector support is intentionally a subset: type, universal, ID, class, basic attribute selectors, descendant combinators, comma groups, and :first-child.
+CSS currently computes style values; it does not yet perform box layout, painting, image rendering, or font shaping. Selector support is intentionally a subset: type, universal, ID, class, basic attribute selectors, descendant and direct-child combinators, comma groups, and :first-child.
 ## Project layout
 ```text
 app/                         Command-line application
