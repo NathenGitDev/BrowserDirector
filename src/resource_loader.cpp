@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <utility>
 
 namespace browserdirector {
 namespace {
@@ -46,13 +47,14 @@ ResourceLoader::ResourceLoader(network::HttpRequest request) : request_(std::mov
 LoadedPage ResourceLoader::load(const std::string& address) const {
     LoadedPage page;
     page.requested_url = address;
-    request_.url = parse_url(address);
-    if (!request_.url.valid() || !request_.url.is_http()) {
+    auto request = request_;
+    request.url = parse_url(address);
+    if (!request.url.valid() || !request.url.is_http()) {
         page.error = "Enter a valid absolute http:// or https:// URL.";
         return page;
     }
     network::HttpClient client;
-    const auto response = client.get(request_);
+    const auto response = client.get(request);
     page.status_code = response.status_code;
     page.final_url = response.effective_url;
     page.content_type = response.header("content-type");
@@ -61,7 +63,7 @@ LoadedPage ResourceLoader::load(const std::string& address) const {
         if (page.error.empty()) page.error = "The server returned an empty response.";
         return page;
     }
-    html::Parser parser({request_.maximum_body_bytes, 250000});
+    html::Parser parser({request.maximum_body_bytes, 250000});
     auto document = parser.parse(response.body);
     if (const auto* title = document->first_element("title"))
         page.title = compact_whitespace(title->text_content());
