@@ -1,63 +1,48 @@
 # BrowserDirector
-
 BrowserDirector is an experimental C++20 browser-engine project focused on the early web. The goal is a native compatibility-oriented engine for historic web documents, not a retro theme wrapped around a modern browser.
-
 ## Current implementation
-
-- HTML tokenization and a lightweight DOM tree
-- Tolerant tree construction for common omitted end tags
+- HTML tokenization, tolerant tree construction, and a lightweight DOM
 - URL parsing and relative URL resolution
-- HTTP/1.1 GET transport through optional libcurl
-- HTTPS support through libcurl with its normal certificate verification
-- Bounded redirects, connection/total timeouts, and response-size limits
-- Remote page loading into a parsed title, readable text, and resolved links
+- HTTP/1.1 GET and HTTPS through optional libcurl, with bounded redirects, timeouts, and response-size limits
+- Remote page loading, title/text extraction, and resolved links
+- CSS tokenizer, rule/declaration parser, selector matching, specificity, cascade, and inherited computed properties
+- Inline <style> blocks and linked <link rel="stylesheet"> resources (bounded to 16 sheets and 1 MiB per sheet)
 - Local HTML inspection and regression tests
-
-The HTTP layer is optional at build time. If libcurl is not found, local-file parsing still builds and remote navigation reports a clear diagnostic. This is not yet a complete browser: CSS layout, images, JavaScript, forms, frames, and a graphical interface remain future milestones.
-
+CSS currently computes style values; it does not yet perform box layout, painting, image rendering, or font shaping. Selector support is intentionally a subset: type, universal, ID, class, basic attribute selectors, descendant combinators, comma groups, and :first-child.
 ## Project layout
-
 ```text
 app/                         Command-line application
 include/browserdirector/     Public engine interfaces
+  css/                       CSS tokenizer, parser, selectors, style model
   html/                      HTML tokenizer, DOM, and parser
   network/                   HTTP client API
 src/                         Engine implementations
+  css/                       CSS parsing and cascade
   html/                      HTML parsing implementation
   network/                   HTTP transport
 tests/                       Regression tests
 ```
-
 ## Build
-
-Requires CMake 3.20+ and a C++20 compiler. Install libcurl development files to enable HTTP and HTTPS page loading.
-
+Requires CMake 3.20+ and a C++20 compiler. Install libcurl development files to enable HTTP and HTTPS.
 ```sh
 cmake -S . -B build
 cmake --build build
 ctest --test-dir build --output-on-failure
 ```
-
 Run against a local document or a remote URL:
-
 ```sh
 ./build/browserdirector path/to/page.html
 ./build/browserdirector http://example.com/
 ./build/browserdirector https://example.com/
 ```
-
-On Windows, the executable may be under a configuration folder such as `build/Debug`.
-
+On Windows, the executable may be under a configuration folder such as build/Debug.
 ## Roadmap
-
-1. Expand legacy HTML parsing, character encodings, forms, tables, and frames
-2. CSS 1/2 cascade and layout
-3. Image decoding and document rendering
-4. A constrained early-web JavaScript compatibility layer
-5. Browser shell: navigation, history, bookmarks, and diagnostics
-
-Compatibility behavior will be explicit and testable. Unsupported legacy features should be reported rather than silently pretending to work.
-
+1. Improve CSS2 selector coverage, pseudo-classes, media rules, and shorthand expansion
+2. Add CSS box model and block/inline layout
+3. Decode and render images and text
+4. Add forms, tables, and frames
+5. Build the browser shell: navigation, history, bookmarks, and diagnostics
+6. Add a constrained early-web JavaScript compatibility layer
+Unsupported legacy features should be reported rather than silently pretending to work.
 ## License
-
 BSD-3-Clause. See [LICENSE](LICENSE).
