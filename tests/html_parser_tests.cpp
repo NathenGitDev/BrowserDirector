@@ -1,5 +1,6 @@
 #include "browserdirector/html/parser.hpp"
 #include "browserdirector/url.hpp"
+#include "browserdirector/network/http.hpp"
 
 #include <cassert>
 #include <iostream>
