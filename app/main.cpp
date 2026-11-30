@@ -12,17 +12,17 @@ int load_remote(const std::string& address) {
     const browserdirector::ResourceLoader loader;
     const auto page = loader.load(address);
     if (!page.error.empty()) {
-        std::cerr << "Could not load page: " << page.error << '\\n';
+        std::cerr << "Could not load page: " << page.error << '\n';
         return 1;
     }
     std::cout << (page.title.empty() ? "(untitled)" : page.title)
-              << " [" << page.status_code << "]\\n";
-    if (!page.final_url.empty()) std::cout << page.final_url << "\\n";
-    std::cout << "\\n" << page.text << "\\n";
+              << " [" << page.status_code << "]\n";
+    if (!page.final_url.empty()) std::cout << page.final_url << "\n";
+    std::cout << "\n" << page.text << "\n";
     if (!page.links.empty()) {
-        std::cout << "\\nLinks:\\n";
+        std::cout << "\nLinks:\n";
         for (const auto& link : page.links)
-            std::cout << " - " << link.text << " -> " << link.url << '\\n';
+            std::cout << " - " << link.text << " -> " << link.url << '\n';
     }
     return page.loaded() ? 0 : 1;
 }
@@ -30,14 +30,14 @@ int load_remote(const std::string& address) {
 
 int main(int argc, char** argv) {
     if (argc != 2) {
-        std::cerr << "Usage: browserdirector <http(s)://url | local-html-file>\\n";
+        std::cerr << "Usage: browserdirector <http(s)://url | local-html-file>\n";
         return 2;
     }
     const std::string input_name = argv[1];
     const auto url = browserdirector::parse_url(input_name);
     if (url.valid()) {
         if (!url.is_http()) {
-            std::cerr << "Only HTTP and HTTPS URLs are supported.\\n";
+            std::cerr << "Only HTTP and HTTPS URLs are supported.\n";
             return 2;
         }
         return load_remote(input_name);
@@ -45,7 +45,7 @@ int main(int argc, char** argv) {
 
     std::ifstream input(input_name, std::ios::binary);
     if (!input) {
-        std::cerr << "Could not open: " << input_name << '\\n';
+        std::cerr << "Could not open: " << input_name << '\n';
         return 1;
     }
     const std::string html((std::istreambuf_iterator<char>(input)),
@@ -53,8 +53,8 @@ int main(int argc, char** argv) {
     const browserdirector::Engine engine;
     const auto document = engine.parse_html(html);
     std::cout << (document.title.empty() ? "(untitled)" : document.title)
-              << "\\n\\n" << document.text << "\\n";
+              << "\n\n" << document.text << "\n";
     for (const auto& link : document.links)
-        std::cout << " - " << link.text << " -> " << link.href << '\\n';
+        std::cout << " - " << link.text << " -> " << link.href << '\n';
     return 0;
 }
