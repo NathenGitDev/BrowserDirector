@@ -23,5 +23,11 @@ int main() {
     assert(resolve_url(base, "../images/logo.gif").serialize() ==
            "http://example.com/images/logo.gif");
     assert(resolve_url(base, "/news").request_target() == "/news");
+    browserdirector::network::HttpResponse response;
+    response.headers.push_back({"Content-Type", "text/html; charset=utf-8"});
+    response.status_code = 200;
+    assert(response.header("content-type") == "text/html; charset=utf-8");
+    assert(response.successful());
+
     std::cout << "BrowserDirector tests passed\n";
 }
