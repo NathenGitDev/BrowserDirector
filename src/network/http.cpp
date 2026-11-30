@@ -44,6 +44,7 @@ size_t write_header(char* data, size_t size, size_t count, void* opaque) {
     std::string line(data, bytes);
     if (line.rfind("HTTP/", 0) == 0) {
         response.headers.clear();
+        response.body.clear();
         return bytes;
     }
     const auto colon = line.find(':');
