@@ -10,7 +10,7 @@ std::vector<Token> Tokenizer::tokenize() const {
   unsigned char c=static_cast<unsigned char>(input_[i]);
   if(std::isspace(c)){while(i<input_.size()&&std::isspace(static_cast<unsigned char>(input_[i])))++i;out.push_back({TokenType::Whitespace," "});continue;}
   if(c=='/'&&i+1<input_.size()&&input_[i+1]=='*'){i+=2;while(i+1<input_.size()&&!(input_[i]=='*'&&input_[i+1]=='/'))++i;i=i+1<input_.size()?i+2:input_.size();continue;}
-  if(c=='"'||c=='\\''){char q=static_cast<char>(c);++i;std::string v;while(i<input_.size()&&input_[i]!=q){if(input_[i]=='\\'&&i+1<input_.size())++i;v+=input_[i++];}if(i<input_.size())++i;out.push_back({TokenType::String,v});continue;}
+  if(c=='"'||c=='\''){char q=static_cast<char>(c);++i;std::string v;while(i<input_.size()&&input_[i]!=q){if(input_[i]=='\\'&&i+1<input_.size())++i;v+=input_[i++];}if(i<input_.size())++i;out.push_back({TokenType::String,v});continue;}
   if(c=='#'){++i;std::size_t s=i;while(i<input_.size()&&(std::isalnum(static_cast<unsigned char>(input_[i]))||input_[i]=='-'||input_[i]=='_'))++i;out.push_back({TokenType::Hash,input_.substr(s,i-s)});continue;}
   if(std::isdigit(c)||((c=='+'||c=='-'||c=='.')&&i+1<input_.size()&&std::isdigit(static_cast<unsigned char>(input_[i+1])))){
    std::size_t s=i;if(input_[i]=='+'||input_[i]=='-')++i;while(i<input_.size()&&std::isdigit(static_cast<unsigned char>(input_[i])))++i;if(i<input_.size()&&input_[i]=='.'){++i;while(i<input_.size()&&std::isdigit(static_cast<unsigned char>(input_[i])))++i;}
