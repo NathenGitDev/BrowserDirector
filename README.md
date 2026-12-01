@@ -54,5 +54,13 @@ On Windows, the executable may be under a configuration folder such as build/Deb
 5. Build the browser shell: navigation, history, bookmarks, and diagnostics
 6. Add a constrained early-web JavaScript compatibility layer and interpreter
 Script discovery is implemented, but JavaScript execution, DOM bindings, timers, and module loading are not yet implemented. Unsupported script types are identified rather than executed. Unsupported legacy features should be reported rather than silently pretending to work.
+## Network security notes
+
+The libcurl transport intentionally creates and cleans up a fresh easy handle for every HTTP request. Handles are not pooled, reset, or reused between navigations. This keeps per-transfer authentication and TLS configuration from carrying over between unrelated requests; if authentication or custom CA configuration is introduced later, it must preserve this isolation.
+
+Both the initial transfer and redirects are restricted to `http` and `https`. Other libcurl protocols, including file, FTP, SMB, and Gopher, are not enabled. The header callback also checks multiplication overflow before processing callback buffer lengths.
+
+These safeguards address the relevant usage patterns described in CVE-2026-11856 (cross-origin Digest state), CVE-2026-11564 (native CA trust persistence), and CVE-2026-5773 (SMB connection reuse). BrowserDirector does not call `curl_easy_reset()` or configure HTTP/2 stream dependencies, the trigger sequence for CVE-2026-10536. This is an implementation-specific assessment, not a guarantee that every libcurl version is free of vulnerabilities; keep the system libcurl package updated.
+
 ## License
 BSD-3-Clause. See [LICENSE](LICENSE).
