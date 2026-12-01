@@ -44,11 +44,13 @@ int main() {
         assert(discovered.scripts[i].document_order == i);
 
     auto limited_document = parser.parse(
-        "<script>12345</script><script>67890</script><script>ignored</script>");
+        "<script>12345</script><script>this one is too long</script><script>x</script>");
     const auto limited = js::discover_scripts(*limited_document,
-        {.maximum_scripts = 2, .maximum_inline_script_bytes = 7});
-    assert(limited.scripts.size() == 1);
-    assert(limited.rejected_script_count == 2);
+        {.maximum_scripts = 3, .maximum_inline_script_bytes = 6});
+    assert(limited.scripts.size() == 2);
+    assert(limited.rejected_script_count == 1);
+    assert(limited.scripts[0].document_order == 0);
+    assert(limited.scripts[1].document_order == 2);
 
     auto boolean_attributes = parser.parse(
         "<script src='/legacy.js' async=''></script>"
