@@ -4,6 +4,7 @@
 #include "browserdirector/css/parser.hpp"
 #include "browserdirector/css/style.hpp"
 #include "browserdirector/html/parser.hpp"
+#include "browserdirector/js/script.hpp"
 #include "browserdirector/layout/layout.hpp"
 #include <fstream>
 #include <algorithm>
@@ -180,6 +181,31 @@ int main(int argc, char** argv) {
 
     browserdirector::html::Parser html_parser;
     auto dom = html_parser.parse(html);
+    const auto scripts = browserdirector::js::discover_scripts(*dom);
+    std::cout << "JavaScript scripts discovered: " << scripts.scripts.size()
+              << " (data blocks: " << scripts.ignored_script_count
+              << ", rejected by limits: " << scripts.rejected_script_count << ")\\n";
+    for (const auto& script : scripts.scripts) {
+        std::cout << "  [" << script.document_order << "] ";
+        if (script.kind == browserdirector::js::ScriptKind::ModuleUnsupported) {
+            std::cout << "module (execution unsupported)";
+        } else if (script.kind == browserdirector::js::ScriptKind::DataBlock) {
+            std::cout << "data block";
+        } else {
+            std::cout << (script.external ? "external classic" : "inline classic");
+            if (script.scheduling == browserdirector::js::ScriptScheduling::Async)
+                std::cout << ", async";
+            else if (script.scheduling == browserdirector::js::ScriptScheduling::Defer)
+                std::cout << ", defer";
+            else
+                std::cout << ", parser-blocking";
+        }
+        if (script.external && !script.source_url.empty())
+            std::cout << " -> " << script.source_url;
+        else if (!script.external)
+            std::cout << " (" << script.code.size() << " bytes)";
+        std::cout << "\\n";
+    }
     browserdirector::css::Parser css_parser;
     std::vector<browserdirector::css::StyleSheet> sheets;
     std::size_t external_stylesheet_count = 0;
