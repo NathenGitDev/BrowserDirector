@@ -296,14 +296,14 @@ struct LineBuilder {
         };
         for (std::size_t i = 0; i < text.size(); ++i) {
             const char ch = text[i];
-            if (ch == '\\r') continue;
-            if (ch == '\\n') {
+            if (ch == '\r') continue;
+            if (ch == '\n') {
                 emit();
                 pending_space = false;
                 flush(true);
                 continue;
             }
-            const std::string glyph = ch == '\\t' ? "    " : std::string(1, ch);
+            const std::string glyph = ch == '\t' ? "    " : std::string(1, ch);
             const double glyphs_width = static_cast<double>(glyph.size()) * glyph_width;
             if (allow_wrap && !run.empty() &&
                 cursor_x + static_cast<double>(run.size()) * glyph_width + glyphs_width >
