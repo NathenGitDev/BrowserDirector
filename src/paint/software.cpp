@@ -1,7 +1,7 @@
 #include "browserdirector/paint/software.hpp"
+#include "browserdirector/font/text.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <cstdint>
 #include <fstream>
@@ -14,79 +14,6 @@ namespace {
 
 constexpr std::size_t maximum_dimension = 16384;
 constexpr std::size_t maximum_pixels = 64U * 1024U * 1024U;
-
-using Glyph = std::array<std::uint8_t, 7>;
-
-// Compact 5x7 pixel font. Lowercase ASCII is intentionally mapped to uppercase;
-// unsupported Unicode codepoints receive a visible replacement glyph.
-Glyph glyph_for(unsigned char ch) {
-    if (ch >= 'a' && ch <= 'z') ch = static_cast<unsigned char>(ch - 'a' + 'A');
-    switch (ch) {
-    case 'A': return {14,17,17,31,17,17,17};
-    case 'B': return {30,17,17,30,17,17,30};
-    case 'C': return {14,17,16,16,16,17,14};
-    case 'D': return {30,17,17,17,17,17,30};
-    case 'E': return {31,16,16,30,16,16,31};
-    case 'F': return {31,16,16,30,16,16,16};
-    case 'G': return {14,17,16,23,17,17,15};
-    case 'H': return {17,17,17,31,17,17,17};
-    case 'I': return {14,4,4,4,4,4,14};
-    case 'J': return {7,2,2,2,18,18,12};
-    case 'K': return {17,18,20,24,20,18,17};
-    case 'L': return {16,16,16,16,16,16,31};
-    case 'M': return {17,27,21,21,17,17,17};
-    case 'N': return {17,25,21,19,17,17,17};
-    case 'O': return {14,17,17,17,17,17,14};
-    case 'P': return {30,17,17,30,16,16,16};
-    case 'Q': return {14,17,17,17,21,18,13};
-    case 'R': return {30,17,17,30,20,18,17};
-    case 'S': return {15,16,16,14,1,1,30};
-    case 'T': return {31,4,4,4,4,4,4};
-    case 'U': return {17,17,17,17,17,17,14};
-    case 'V': return {17,17,17,17,17,10,4};
-    case 'W': return {17,17,17,21,21,21,10};
-    case 'X': return {17,17,10,4,10,17,17};
-    case 'Y': return {17,17,10,4,4,4,4};
-    case 'Z': return {31,1,2,4,8,16,31};
-    case '0': return {14,17,19,21,25,17,14};
-    case '1': return {4,12,4,4,4,4,14};
-    case '2': return {14,17,1,2,4,8,31};
-    case '3': return {30,1,1,14,1,1,30};
-    case '4': return {2,6,10,18,31,2,2};
-    case '5': return {31,16,16,30,1,1,30};
-    case '6': return {14,16,16,30,17,17,14};
-    case '7': return {31,1,2,4,8,8,8};
-    case '8': return {14,17,17,14,17,17,14};
-    case '9': return {14,17,17,15,1,1,14};
-    case '.': return {0,0,0,0,0,12,12};
-    case ',': return {0,0,0,0,4,4,8};
-    case ':': return {0,12,12,0,12,12,0};
-    case ';': return {0,12,12,0,4,4,8};
-    case '!': return {4,4,4,4,4,0,4};
-    case '?': return {14,17,1,2,4,0,4};
-    case '-': return {0,0,0,31,0,0,0};
-    case '_': return {0,0,0,0,0,0,31};
-    case '+': return {0,4,4,31,4,4,0};
-    case '=': return {0,31,0,31,0,0,0};
-    case '/': return {1,2,2,4,8,8,16};
-    case '\\': return {16,8,8,4,2,2,1};
-    case '\'': return {4,4,8,0,0,0,0};
-    case '"': return {10,10,20,0,0,0,0};
-    case '(': return {2,4,8,8,8,4,2};
-    case ')': return {8,4,2,2,2,4,8};
-    case '[': return {14,8,8,8,8,8,14};
-    case ']': return {14,2,2,2,2,2,14};
-    case '<': return {2,4,8,16,8,4,2};
-    case '>': return {8,4,2,1,2,4,8};
-    case '*': return {0,17,10,31,10,17,0};
-    case '#': return {10,31,10,10,31,10,0};
-    case '%': return {17,2,4,8,16,17,0};
-    case '&': return {12,18,20,8,21,18,13};
-    case '@': return {14,17,23,21,23,16,14};
-    case ' ': return {0,0,0,0,0,0,0};
-    default: return {31,17,21,21,21,17,31};
-    }
-}
 
 void write_u16(std::ostream& out, std::uint16_t value) {
     const char bytes[2] = {
@@ -182,52 +109,24 @@ void SoftwareSurface::fill_rect(const layout::Rect& rect, Color color) {
 }
 
 void SoftwareSurface::draw_text(const layout::Rect& rect, const std::string& text,
-                                Color color, double font_size) {
+                                Color color, double font_size,
+                                const std::string& font_family, int font_weight,
+                                bool italic) {
     if (text.empty() || color.alpha == 0 || !std::isfinite(font_size) ||
         font_size <= 0.0 || !std::isfinite(rect.x) || !std::isfinite(rect.y) ||
         !std::isfinite(rect.width) || !std::isfinite(rect.height)) return;
-    const int scale = std::clamp(static_cast<int>(std::lround(font_size / 14.0)), 1, 8);
-    const int glyph_width = 5 * scale;
-    const int glyph_height = 7 * scale;
-    const int advance = 6 * scale;
-    const int origin_y = static_cast<int>(std::lround(rect.y +
-        std::max(0.0, (rect.height - glyph_height) / 2.0)));
-    int cursor_x = static_cast<int>(std::lround(rect.x));
-
-    for (std::size_t i = 0; i < text.size();) {
-        const auto ch = static_cast<unsigned char>(text[i]);
-        unsigned char glyph_char = ch;
-        std::size_t bytes = 1;
-        if (ch >= 0x80) {
-            glyph_char = '?';
-            if ((ch & 0xE0) == 0xC0) bytes = 2;
-            else if ((ch & 0xF0) == 0xE0) bytes = 3;
-            else if ((ch & 0xF8) == 0xF0) bytes = 4;
-        }
-        i += std::min(bytes, text.size() - i);
-        if (glyph_char == '\n' || glyph_char == '\r') {
-            cursor_x = static_cast<int>(std::lround(rect.x));
-            continue;
-        }
-        const auto glyph = glyph_for(glyph_char);
-        for (int row = 0; row < 7; ++row) {
-            for (int column = 0; column < 5; ++column) {
-                if ((glyph[static_cast<std::size_t>(row)] &
-                     static_cast<std::uint8_t>(1U << (4 - column))) == 0) continue;
-                for (int dy = 0; dy < scale; ++dy)
-                    for (int dx = 0; dx < scale; ++dx) {
-                        const int px = cursor_x + column * scale + dx;
-                        const int py = origin_y + row * scale + dy;
-                        if (px >= rect.x && px < rect.x + rect.width &&
-                            py >= rect.y && py < rect.y + rect.height)
-                            blend_pixel(px, py, color);
-                    }
-            }
-        }
-        cursor_x += advance;
-        if (cursor_x >= rect.x + rect.width) break;
-    }
-    (void)glyph_width;
+    const auto run = font::TextShaper::shape(text, font_size, font_family,
+                                              font_weight, italic);
+    const double baseline = rect.y + (rect.height - run.line_height) / 2.0 + run.ascent;
+    font::TextShaper::rasterize(run, rect.x, baseline,
+        [&](int x, int y, std::uint8_t coverage) {
+            if (x < rect.x || y < rect.y || x >= rect.x + rect.width ||
+                y >= rect.y + rect.height) return;
+            Color source = color;
+            source.alpha = static_cast<unsigned char>(
+                (static_cast<unsigned>(color.alpha) * coverage + 127U) / 255U);
+            blend_pixel(x, y, source);
+        });
 }
 
 bool SoftwareSurface::write_bmp(const std::string& path, std::string* error) const {
