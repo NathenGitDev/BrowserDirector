@@ -20,7 +20,8 @@ public:
 
     void fill_rect(const layout::Rect& rect, Color color) override;
     void draw_text(const layout::Rect& rect, const std::string& text,
-                   Color color, double font_size) override;
+                   Color color, double font_size, const std::string& font_family,
+                   int font_weight, bool italic) override;
     [[nodiscard]] bool write_bmp(const std::string& path,
                                  std::string* error = nullptr) const;
 
