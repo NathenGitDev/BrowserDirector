@@ -14,12 +14,19 @@ BrowserDirector is an experimental C++20 browser engine focused on compatibility
 
 ## Build
 
-Requires CMake 3.20+ and a C++20 compiler. Install libcurl development files to enable network access.
+Requires CMake 3.20+, a C++20 compiler, FreeType, and HarfBuzz. Linux builds also use Fontconfig. Install libcurl development files to enable network access.
 
 ```sh
 cmake -S . -B build
 cmake --build build
 ctest --test-dir build --output-on-failure
+```
+
+On Windows, install the font libraries with vcpkg and configure CMake with its toolchain:
+
+```powershell
+vcpkg install freetype harfbuzz[freetype] --triplet x64-windows
+cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
 ```
 
 On Windows, launch the graphical browser:
@@ -28,7 +35,7 @@ On Windows, launch the graphical browser:
 .\build\Release\browserdirector.exe
 ```
 
-On Linux and other supported non-Windows build environments, the current executable is command-line based:
+On Linux, install the required development packages (for example, `libfreetype-dev`, `libharfbuzz-dev`, `libfontconfig1-dev`, and `fonts-dejavu-core`). The current executable is command-line based:
 
 ```sh
 ./build/browserdirector path/to/page.html
