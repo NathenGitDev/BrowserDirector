@@ -46,6 +46,31 @@ int main(){
  }
 
  assert(measured_div&&layout_result.document_height>0.0);
+ auto sizing_doc=parser.parse("<div id='parent' style='width: 300px'><div id='center' style='width: 200px; max-width: 100px; margin-left: auto; margin-right: auto; height: 10px; min-height: 30px; max-height: 20px'></div><div id='border' style='box-sizing: border-box; width: 100px; padding: 10px; border: 2px solid black'></div><div id='percent' style='width: 50%'></div><div id='minmax' style='width: 200px; min-width: 150px; max-width: 100px; margin: auto'></div></div>");
+ const auto sizing_styles=styles.compute(*sizing_doc,{});
+ const auto sizing_result=layout_engine.layout(*sizing_doc,sizing_styles,400.0);
+ const Node* center_node=sizing_doc->first_element("div");
+ const Node* border_node=nullptr;
+ const Node* percent_node=nullptr;
+ const Node* minmax_node=nullptr;
+ for(const auto& child:sizing_doc->children) for(const auto& nested:child->children) {
+  if(nested->attribute("id")=="border")border_node=nested.get();
+  if(nested->attribute("id")=="percent")percent_node=nested.get();
+  if(nested->attribute("id")=="minmax")minmax_node=nested.get();
+ }
+ const Node* centered_node=nullptr;
+ for(const auto& child:sizing_doc->children) for(const auto& nested:child->children)
+  if(nested->attribute("id")=="center")centered_node=nested.get();
+ bool checked_center=false,checked_border=false,checked_percent=false,checked_minmax=false;
+ for(const auto& box:sizing_result.boxes) {
+  if(box.node==centered_node){checked_center=true;assert(box.content.width==100.0);assert(box.margin.left==100.0&&box.margin.right==100.0);assert(box.content.height==30.0);}
+  if(box.node==border_node){checked_border=true;assert(box.content.width==76.0);assert(box.border_box.width==100.0);}
+  if(box.node==percent_node){checked_percent=true;assert(box.content.width==150.0);}
+  if(box.node==minmax_node){checked_minmax=true;assert(box.content.width==150.0);assert(box.margin.left==75.0&&box.margin.right==75.0);}
+ }
+ assert(checked_center&&checked_border&&checked_percent&&checked_minmax);
+ assert(center_node!=nullptr);
+ assert(!layout_engine.layout(*sizing_doc,sizing_styles,-20.0).boxes.empty());
  assert(!layout_result.lines.empty()&&!layout_result.text_fragments.empty());
  bool saw_hello=false,saw_world=false;
  for(const auto& fragment:layout_result.text_fragments){saw_hello|=fragment.text=="Hello";saw_world|=fragment.text=="world";}
