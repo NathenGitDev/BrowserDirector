@@ -4,15 +4,25 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 find_package(CURL QUIET)
+find_package(Freetype REQUIRED)
+if(WIN32)
+ find_package(harfbuzz CONFIG REQUIRED)
+ set(BD_HARFBUZZ_TARGET harfbuzz::harfbuzz)
+else()
+ find_package(PkgConfig REQUIRED)
+ pkg_check_modules(HARFBUZZ REQUIRED IMPORTED_TARGET harfbuzz)
+ set(BD_HARFBUZZ_TARGET PkgConfig::HARFBUZZ)
+endif()
 
 add_library(browserdirector_engine
  src/engine.cpp src/url.cpp
  src/html/tokenizer.cpp src/html/entities.cpp src/html/dom.cpp src/html/parser.cpp
  src/css/tokenizer.cpp src/css/parser.cpp src/css/selector.cpp src/css/cascade.cpp
- src/layout/layout.cpp src/paint/paint.cpp src/paint/software.cpp src/xml/parser.cpp
+ src/layout/layout.cpp src/paint/paint.cpp src/paint/software.cpp src/font/text.cpp src/xml/parser.cpp
  src/js/script.cpp src/network/http.cpp src/resource_loader.cpp)
 target_include_directories(browserdirector_engine PUBLIC include)
 target_compile_features(browserdirector_engine PUBLIC cxx_std_20)
+target_link_libraries(browserdirector_engine PRIVATE Freetype::Freetype ${BD_HARFBUZZ_TARGET})
 if(CURL_FOUND)
  target_link_libraries(browserdirector_engine PRIVATE CURL::libcurl)
  target_compile_definitions(browserdirector_engine PRIVATE BROWSERDIRECTOR_HAS_CURL=1)
