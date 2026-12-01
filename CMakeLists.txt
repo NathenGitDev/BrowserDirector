@@ -6,7 +6,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 find_package(CURL QUIET)
 add_library(browserdirector_engine
  src/engine.cpp src/url.cpp
- src/html/tokenizer.cpp src/html/dom.cpp src/html/parser.cpp
+ src/html/tokenizer.cpp src/html/entities.cpp src/html/dom.cpp src/html/parser.cpp
  src/css/tokenizer.cpp src/css/parser.cpp src/css/selector.cpp src/css/cascade.cpp
  src/layout/layout.cpp
  src/network/http.cpp src/resource_loader.cpp)
@@ -35,4 +35,8 @@ if(BUILD_TESTING)
  add_executable(browserdirector_raw_text_tests tests/html_raw_text_tests.cpp)
  target_link_libraries(browserdirector_raw_text_tests PRIVATE browserdirector_engine)
  add_test(NAME browserdirector_raw_text_tests COMMAND browserdirector_raw_text_tests)
+
+ add_executable(browserdirector_entity_tests tests/html_entity_tests.cpp)
+ target_link_libraries(browserdirector_entity_tests PRIVATE browserdirector_engine)
+ add_test(NAME browserdirector_entity_tests COMMAND browserdirector_entity_tests)
 endif()
