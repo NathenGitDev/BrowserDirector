@@ -9,9 +9,9 @@ BrowserDirector is an experimental C++20 browser-engine project focused on the e
 - CSS box sizing with percentage widths, min/max width and height constraints, border-box sizing, and auto-margin centering
 - Initial block/inline flow layout with content, padding, border, and individual side geometry
 - Text-run layout with estimated glyph widths, whitespace collapsing, line boxes, and basic word wrapping
-- Inline <style> blocks and linked <link rel="stylesheet"> resources (bounded to 16 sheets and 1 MiB per sheet)
+- Inline <style> blocks and linked <link rel="stylesheet"> resources for remote pages, plus bounded relative local stylesheets for local files
 - Local HTML inspection and regression tests
-Layout currently handles a subset of CSS lengths and box-model properties, basic block/inline flow, and approximate text metrics. Supported sizing includes pixel and percentage widths, pixel heights, min/max constraints, individual margin/padding sides, and horizontal auto margins for fixed-width blocks. Unsupported CSS units and percentage heights are not fully resolved. It creates line boxes and wraps words, but does not paint pixels, shape fonts, perform script-aware text layout, collapse margins, or implement the complete CSS formatting model. Selector support is intentionally a subset: type, universal, ID, class, basic attribute selectors, descendant and direct-child combinators, comma groups, and :first-child.
+Layout currently handles a subset of CSS lengths and box-model properties, basic block/inline flow, and approximate text metrics. Supported sizing includes pixel and percentage widths, pixel heights, min/max constraints, individual margin/padding sides, horizontal auto-margin centering, and basic adjacent block margin collapsing. Unsupported CSS units and percentage heights are not fully resolved. It creates line boxes and wraps words, but does not paint pixels, shape fonts, perform script-aware text layout, collapse margins, or implement the complete CSS formatting model. Selector support is intentionally a subset: type, universal, ID, class, basic attribute selectors, descendant and direct-child combinators, comma groups, and :first-child.
 ## Project layout
 ```text
 app/                         Command-line application
