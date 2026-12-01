@@ -6,9 +6,10 @@ BrowserDirector is an experimental C++20 browser-engine project focused on the e
 - HTTP/1.1 GET and HTTPS through optional libcurl, with bounded redirects, timeouts, and response-size limits
 - Remote page loading, title/text extraction, and resolved links
 - CSS tokenizer, rule/declaration parser, selector matching, specificity, cascade, and inherited computed properties
+- Initial CSS box model and block/inline flow layout with content, padding, border, and margin geometry
 - Inline <style> blocks and linked <link rel="stylesheet"> resources (bounded to 16 sheets and 1 MiB per sheet)
 - Local HTML inspection and regression tests
-CSS currently computes style values; it does not yet perform box layout, painting, image rendering, or font shaping. Selector support is intentionally a subset: type, universal, ID, class, basic attribute selectors, descendant and direct-child combinators, comma groups, and :first-child.
+Layout currently handles a subset of CSS lengths and box-model properties, basic block/inline flow, and estimated text widths. It does not paint pixels, shape fonts, perform full inline line breaking, collapse margins, or implement the complete CSS formatting model. Selector support is intentionally a subset: type, universal, ID, class, basic attribute selectors, descendant and direct-child combinators, comma groups, and :first-child.
 ## Project layout
 ```text
 app/                         Command-line application
