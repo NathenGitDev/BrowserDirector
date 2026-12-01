@@ -6,6 +6,8 @@
 #include "browserdirector/html/parser.hpp"
 #include "browserdirector/js/script.hpp"
 #include "browserdirector/layout/layout.hpp"
+#include "browserdirector/paint/paint.hpp"
+#include "browserdirector/xml/parser.hpp"
 #include <fstream>
 #include <algorithm>
 #include <cctype>
@@ -154,7 +156,7 @@ int load_remote(const std::string& address) {
 
 int main(int argc, char** argv) {
     if (argc != 2) {
-        std::cerr << "Usage: browserdirector <http(s)://url | local-html-file>\n";
+        std::cerr << "Usage: browserdirector <http(s)://url | local-html-or-xml-file>\n";
         return 2;
     }
     const std::string input_name = argv[1];
@@ -174,13 +176,35 @@ int main(int argc, char** argv) {
     }
     const std::string html((std::istreambuf_iterator<char>(input)),
                            std::istreambuf_iterator<char>());
-    const browserdirector::Engine engine;
-    const auto document = engine.parse_html(html);
-    std::cout << (document.title.empty() ? "(untitled)" : document.title)
-              << "\n\n" << document.text << "\n";
+    std::string extension = std::filesystem::path(input_name).extension().string();
+    std::transform(extension.begin(), extension.end(), extension.begin(),
+        [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+    const bool xml_document = extension == ".xml" || extension == ".xhtml" ||
+        extension == ".xht" || extension == ".svg" || html.rfind("<?xml", 0) == 0;
 
-    browserdirector::html::Parser html_parser;
-    auto dom = html_parser.parse(html);
+    std::unique_ptr<browserdirector::html::Node> dom;
+    if (xml_document) {
+        browserdirector::xml::Parser xml_parser;
+        auto parsed = xml_parser.parse(html);
+        if (!parsed.success) {
+            std::cerr << "Could not parse XML at byte " << parsed.error_offset
+                      << ": " << parsed.error << '\\n';
+            return 1;
+        }
+        dom = std::move(parsed.document);
+        const auto* title_node = dom->first_element("title");
+        const std::string title = title_node ? title_node->text_content() : "(untitled)";
+        std::cout << title << "\\n\\n" << dom->text_content() << "\\n";
+        std::cout << "Document syntax: well-formed XML\\n";
+    } else {
+        const browserdirector::Engine engine;
+        const auto document = engine.parse_html(html);
+        std::cout << (document.title.empty() ? "(untitled)" : document.title)
+                  << "\\n\\n" << document.text << "\\n";
+        browserdirector::html::Parser html_parser;
+        dom = html_parser.parse(html);
+        std::cout << "Document syntax: tolerant HTML\\n";
+    }
     const auto scripts = browserdirector::js::discover_scripts(*dom);
     std::cout << "JavaScript scripts discovered: " << scripts.scripts.size()
               << " (data blocks: " << scripts.ignored_script_count
@@ -217,9 +241,11 @@ int main(int argc, char** argv) {
     const browserdirector::css::StyleEngine style_engine;
     const auto styled_nodes = style_engine.compute(*dom, sheets);
     const browserdirector::layout::LayoutEngine layout_engine;
-    print_layout(layout_engine.layout(*dom, styled_nodes, 1024.0));
-
-    for (const auto& link : document.links)
-        std::cout << " - " << link.text << " -> " << link.href << '\n';
+    const auto layout_result = layout_engine.layout(*dom, styled_nodes, 1024.0);
+    print_layout(layout_result);
+    const browserdirector::paint::PaintEngine paint_engine;
+    const auto display_list = paint_engine.build(layout_result, styled_nodes);
+    std::cout << "Paint display list: " << display_list.commands.size()
+              << " commands (platform renderer not attached)\\n";
     return 0;
 }
