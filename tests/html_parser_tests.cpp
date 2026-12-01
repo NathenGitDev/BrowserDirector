@@ -172,6 +172,16 @@ int main(){
  assert(preline_result.text_fragments[0].text=="a");
  assert(preline_result.text_fragments[1].text=="b");
  assert(preline_result.text_fragments[2].text=="c");
+ auto trailing_pre_doc=parser.parse("<pre>a\n</pre>");
+ const auto trailing_pre_styles=styles.compute(*trailing_pre_doc,{});
+ const auto trailing_pre_result=layout_engine.layout(*trailing_pre_doc,trailing_pre_styles,100.0);
+ assert(trailing_pre_result.lines.size()==2);
+ assert(trailing_pre_result.lines[0].fragment_count==1);
+ assert(trailing_pre_result.lines[1].fragment_count==0);
+ auto trailing_preline_doc=parser.parse("<div style='white-space: pre-line'>a\n</div>");
+ const auto trailing_preline_styles=styles.compute(*trailing_preline_doc,{});
+ const auto trailing_preline_result=layout_engine.layout(*trailing_preline_doc,trailing_preline_styles,100.0);
+ assert(trailing_preline_result.lines.size()==2);
  auto prewrap_doc=parser.parse("<div style='width: 16px; white-space: pre-wrap'>ab cd</div>");
  const auto prewrap_styles=styles.compute(*prewrap_doc,{});
  const auto prewrap_result=layout_engine.layout(*prewrap_doc,prewrap_styles,100.0);
