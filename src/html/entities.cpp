@@ -24,7 +24,7 @@ void append_utf8(std::string& out, std::uint32_t cp) {
     }
 }
 struct Named { std::string_view name; std::uint32_t value; };
-constexpr std::array named = {
+constexpr Named named[] = {
     Named{"amp",38}, {"lt",60}, {"gt",62}, {"quot",34}, {"apos",39},
     {"nbsp",160}, {"copy",169}, {"reg",174}, {"trade",8482},
     {"hellip",8230}, {"mdash",8212}, {"ndash",8211}, {"lsquo",8216},
