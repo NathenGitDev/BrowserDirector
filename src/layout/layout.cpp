@@ -61,6 +61,8 @@ std::vector<std::string> words(const std::string& value) {
 }
 
 std::vector<std::string> utf8_glyphs(const std::string& value) {
+    // Keep layout deterministic when old documents contain malformed UTF-8.
+    static const std::string replacement = "\xEF\xBF\xBD";
     std::vector<std::string> result;
     for (std::size_t i = 0; i < value.size();) {
         const auto lead = static_cast<unsigned char>(value[i]);
@@ -68,13 +70,31 @@ std::vector<std::string> utf8_glyphs(const std::string& value) {
         if (lead >= 0xC2 && lead <= 0xDF) count = 2;
         else if (lead >= 0xE0 && lead <= 0xEF) count = 3;
         else if (lead >= 0xF0 && lead <= 0xF4) count = 4;
-        if (i + count > value.size()) count = 1;
-        for (std::size_t j = 1; j < count; ++j) {
-            const auto continuation = static_cast<unsigned char>(value[i + j]);
-            if ((continuation & 0xC0) != 0x80) { count = 1; break; }
+
+        bool valid = count > 1 && i + count <= value.size();
+        if (valid) {
+            for (std::size_t j = 1; j < count; ++j) {
+                const auto continuation = static_cast<unsigned char>(value[i + j]);
+                if ((continuation & 0xC0) != 0x80) { valid = false; break; }
+            }
         }
-        result.push_back(value.substr(i, count));
-        i += count;
+        if (valid && count == 3) {
+            const auto second = static_cast<unsigned char>(value[i + 1]);
+            if ((lead == 0xE0 && second < 0xA0) || (lead == 0xED && second >= 0xA0))
+                valid = false;
+        }
+        if (valid && count == 4) {
+            const auto second = static_cast<unsigned char>(value[i + 1]);
+            if ((lead == 0xF0 && second < 0x90) || (lead == 0xF4 && second > 0x8F))
+                valid = false;
+        }
+        if (valid) {
+            result.push_back(value.substr(i, count));
+            i += count;
+        } else {
+            result.push_back(replacement);
+            ++i;
+        }
     }
     return result;
 }
@@ -198,16 +218,26 @@ bool is_block(const html::Node& node, const css::ComputedStyle& style) {
 
 double font_size(const css::ComputedStyle& style) {
     const auto found = style.find("font-size");
-    return found == style.end() ? 16.0 : std::max(1.0, length(found->second, 16.0, 16.0));
+    if (found == style.end()) return 16.0;
+    const double resolved = length(found->second, 16.0,
+        std::numeric_limits<double>::quiet_NaN());
+    return std::isfinite(resolved) && resolved >= 0.0 ? resolved : 16.0;
 }
 
 double line_height(const css::ComputedStyle& style, double size) {
     const auto found = style.find("line-height");
-    if (found == style.end() || found->second == "normal") return size * 1.2;
+    if (found == style.end() || trim(found->second) == "normal") return size * 1.2;
     const auto value = trim(found->second);
-    if (value.find("px") != std::string::npos) return std::max(size, length(value, size));
-    const double multiplier = number(value, 1.2);
-    return multiplier > 0.0 ? std::max(size, multiplier * size) : size * 1.2;
+    double resolved = std::numeric_limits<double>::quiet_NaN();
+    if (value.size() >= 2 && value.substr(value.size() - 2) == "px")
+        resolved = length(value, size, std::numeric_limits<double>::quiet_NaN());
+    else if (!value.empty() && value.back() == '%')
+        resolved = length(value, size, std::numeric_limits<double>::quiet_NaN());
+    else {
+        const double multiplier = number(value, std::numeric_limits<double>::quiet_NaN());
+        if (std::isfinite(multiplier)) resolved = multiplier * size;
+    }
+    return std::isfinite(resolved) && resolved >= 0.0 ? resolved : size * 1.2;
 }
 
 struct LineBuilder {
@@ -224,7 +254,7 @@ struct LineBuilder {
 
     LineBuilder(LayoutResult& output, double x, double top, double width,
                 std::string alignment = "left")
-        : result(output), origin_x(x), y(top), max_width(std::max(1.0, width)),
+        : result(output), origin_x(x), y(top), max_width(std::max(0.0, width)),
           cursor_x(x), first_fragment(output.text_fragments.size()),
           text_align(std::move(alignment)) {}
 
@@ -538,7 +568,7 @@ LayoutResult LayoutEngine::layout(const html::Node& document,
             cursor_y += layout_node(*child, 0.0, cursor_y, result.viewport_width,
                                     style_map, result);
     }
-    result.document_height = cursor_y;
+    result.document_height = std::max(0.0, cursor_y);
     return result;
 }
 
