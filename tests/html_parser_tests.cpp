@@ -136,6 +136,25 @@ int main(){
  assert(centered_text&&right_text);
  assert(centered_x==38.0);
  assert(right_x==184.0);
+ auto whitespace_doc=parser.parse("<pre>a  b\nc</pre><div style='width: 16px; white-space: nowrap'>one two</div>");
+ const auto whitespace_styles=styles.compute(*whitespace_doc,{});
+ const auto whitespace_result=layout_engine.layout(*whitespace_doc,whitespace_styles,200.0);
+ bool preserved_spaces=false,preserved_newline=false,nowrap_single_line=false;
+ for(const auto& fragment:whitespace_result.text_fragments) {
+  preserved_spaces|=fragment.text=="a  b";
+  preserved_newline|=fragment.text=="c";
+ }
+ const Node* nowrap_node=nullptr;
+ for(const auto& item:whitespace_styles)
+  if(item.node->name=="div")nowrap_node=item.node;
+ for(const auto& line:whitespace_result.lines) {
+  bool contains_nowrap=false;
+  for(std::size_t i=line.first_fragment;i<line.first_fragment+line.fragment_count;i++)
+   if(whitespace_result.text_fragments[i].text=="one"||
+      whitespace_result.text_fragments[i].text=="two")contains_nowrap=true;
+  if(contains_nowrap&&line.fragment_count==2)nowrap_single_line=true;
+ }
+ assert(preserved_spaces&&preserved_newline&&nowrap_single_line&&nowrap_node);
 
 
  std::cout<<"BrowserDirector tests passed\n";
