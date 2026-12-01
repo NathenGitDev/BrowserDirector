@@ -188,27 +188,27 @@ int main(int argc, char** argv) {
         auto parsed = xml_parser.parse(html);
         if (!parsed.success) {
             std::cerr << "Could not parse XML at byte " << parsed.error_offset
-                      << ": " << parsed.error << '\\n';
+                      << ": " << parsed.error << '\n';
             return 1;
         }
         dom = std::move(parsed.document);
         const auto* title_node = dom->first_element("title");
         const std::string title = title_node ? title_node->text_content() : "(untitled)";
-        std::cout << title << "\\n\\n" << dom->text_content() << "\\n";
-        std::cout << "Document syntax: well-formed XML\\n";
+        std::cout << title << "\n\n" << dom->text_content() << "\n";
+        std::cout << "Document syntax: well-formed XML\n";
     } else {
         const browserdirector::Engine engine;
         const auto document = engine.parse_html(html);
         std::cout << (document.title.empty() ? "(untitled)" : document.title)
-                  << "\\n\\n" << document.text << "\\n";
+                  << "\n\n" << document.text << "\n";
         browserdirector::html::Parser html_parser;
         dom = html_parser.parse(html);
-        std::cout << "Document syntax: tolerant HTML\\n";
+        std::cout << "Document syntax: tolerant HTML\n";
     }
     const auto scripts = browserdirector::js::discover_scripts(*dom);
     std::cout << "JavaScript scripts discovered: " << scripts.scripts.size()
               << " (data blocks: " << scripts.ignored_script_count
-              << ", rejected by limits: " << scripts.rejected_script_count << ")\\n";
+              << ", rejected by limits: " << scripts.rejected_script_count << ")\n";
     for (const auto& script : scripts.scripts) {
         std::cout << "  [" << script.document_order << "] ";
         if (script.kind == browserdirector::js::ScriptKind::ModuleUnsupported) {
@@ -228,7 +228,7 @@ int main(int argc, char** argv) {
             std::cout << " -> " << script.source_url;
         else if (!script.external)
             std::cout << " (" << script.code.size() << " bytes)";
-        std::cout << "\\n";
+        std::cout << "\n";
     }
     browserdirector::css::Parser css_parser;
     std::vector<browserdirector::css::StyleSheet> sheets;
@@ -246,6 +246,6 @@ int main(int argc, char** argv) {
     const browserdirector::paint::PaintEngine paint_engine;
     const auto display_list = paint_engine.build(layout_result, styled_nodes);
     std::cout << "Paint display list: " << display_list.commands.size()
-              << " commands (platform renderer not attached)\\n";
+              << " commands (platform renderer not attached)\n";
     return 0;
 }
