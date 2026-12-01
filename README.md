@@ -7,9 +7,10 @@ BrowserDirector is an experimental C++20 browser-engine project focused on the e
 - Remote page loading, title/text extraction, and resolved links
 - CSS tokenizer, rule/declaration parser, selector matching, specificity, cascade, and inherited computed properties
 - Initial CSS box model and block/inline flow layout with content, padding, border, and margin geometry
+- Text-run layout with estimated glyph widths, whitespace collapsing, line boxes, and basic word wrapping
 - Inline <style> blocks and linked <link rel="stylesheet"> resources (bounded to 16 sheets and 1 MiB per sheet)
 - Local HTML inspection and regression tests
-Layout currently handles a subset of CSS lengths and box-model properties, basic block/inline flow, and estimated text widths. It does not paint pixels, shape fonts, perform full inline line breaking, collapse margins, or implement the complete CSS formatting model. Selector support is intentionally a subset: type, universal, ID, class, basic attribute selectors, descendant and direct-child combinators, comma groups, and :first-child.
+Layout currently handles a subset of CSS lengths and box-model properties, basic block/inline flow, and approximate text metrics. It creates line boxes and wraps words, but does not paint pixels, shape fonts, perform script-aware text layout, collapse margins, or implement the complete CSS formatting model. Selector support is intentionally a subset: type, universal, ID, class, basic attribute selectors, descendant and direct-child combinators, comma groups, and :first-child.
 ## Project layout
 ```text
 app/                         Command-line application
@@ -21,6 +22,7 @@ include/browserdirector/     Public engine interfaces
 src/                         Engine implementations
   css/                       CSS parsing and cascade
   html/                      HTML parsing implementation
+  layout/                    Box model and text flow implementation
   network/                   HTTP transport
 tests/                       Regression tests
 ```
