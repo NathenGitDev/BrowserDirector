@@ -2,6 +2,8 @@
 BrowserDirector is an experimental C++20 browser-engine project focused on the early web. The goal is a native compatibility-oriented engine for historic web documents, not a retro theme wrapped around a modern browser.
 ## Current implementation
 - HTML tokenization, tolerant tree construction, and a lightweight DOM
+- Raw-text handling for `script`, `style`, `textarea`, and `title` contents, so embedded less-than signs are not mistaken for tags
+- Basic implied closing of paragraphs and headings, plus common optional-end-tag handling for list and table cells
 - URL parsing and relative URL resolution
 - HTTP/1.1 GET and HTTPS through optional libcurl, with bounded redirects, timeouts, and response-size limits
 - Remote page loading, title/text extraction, and resolved links
@@ -22,7 +24,7 @@ include/browserdirector/     Public engine interfaces
   network/                   HTTP client API
 src/                         Engine implementations
   css/                       CSS parsing and cascade
-  html/                      HTML parsing implementation
+  html/                       HTML parsing implementation
   layout/                    Box model and text flow implementation
   network/                   HTTP transport
 tests/                       Regression tests
