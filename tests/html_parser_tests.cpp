@@ -50,6 +50,17 @@ int main(){
  bool saw_hello=false,saw_world=false;
  for(const auto& fragment:layout_result.text_fragments){saw_hello|=fragment.text=="Hello";saw_world|=fragment.text=="world";}
  assert(saw_hello&&saw_world);
+ auto default_doc=parser.parse("<html><head><title>Hidden</title></head><body><h1>Heading</h1><p>Paragraph</p></body></html>");
+ const default_styles=styles.compute(*default_doc,{});
+ const Node* heading=default_doc->first_element("h1");
+ const Node* paragraph=default_doc->first_element("p");
+ bool heading_default=false,paragraph_default=false,head_hidden=false;
+ for(const auto& item:default_styles){
+  if(item.node==heading){heading_default=true;assert(item.properties.at("font-size")=="32px");assert(item.properties.at("font-weight")=="bold");}
+  if(item.node==paragraph){paragraph_default=true;assert(item.properties.at("margin")=="16px 0");}
+  if(item.node->name=="head")head_hidden=item.properties.at("display")=="none";
+ }
+ assert(heading_default&&paragraph_default&&head_hidden);
  auto wrapping_doc=parser.parse("<div style='width: 40px'>one two three four</div>");
  const auto wrapping_styles=styles.compute(*wrapping_doc,{});
  const auto wrapping_result=layout_engine.layout(*wrapping_doc,wrapping_styles,100.0);
