@@ -69,7 +69,8 @@ int main(){
   if(box.node==centered_node){checked_center=true;assert(box.content.width==100.0);assert(box.margin.left==100.0&&box.margin.right==100.0);assert(box.content.height==30.0);}
   if(box.node==border_node){checked_border=true;assert(box.content.width==76.0);assert(box.border_box.width==100.0);}
   if(box.node==percent_node){checked_percent=true;assert(box.content.width==150.0);}
-  if(box.node==minmax_node){checked_minmax=true;assert(box.content.width==150.0);assert(box.margin.left==75.0&&box.margin.right==75.0);}\n  if(box.node==sides_node){checked_sides=true;assert(box.margin.left==7.0);assert(box.padding.left==5.0);}
+  if(box.node==minmax_node){checked_minmax=true;assert(box.content.width==150.0);assert(box.margin.left==75.0&&box.margin.right==75.0);}
+  if(box.node==sides_node){checked_sides=true;assert(box.margin.left==7.0);assert(box.padding.left==5.0);}
   if(box.node==responsive_node){checked_responsive=true;assert(box.content.width==100.0);assert(box.margin.left==100.0&&box.margin.right==100.0);}
  }
  assert(checked_center&&checked_border&&checked_percent&&checked_minmax&&checked_sides&&checked_responsive);
