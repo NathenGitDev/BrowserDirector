@@ -8,7 +8,8 @@ BrowserDirector is an experimental C++20 browser engine focused on compatibility
 - Strict XML parsing for XML, XHTML, and SVG documents
 - HTTP and HTTPS page loading through optional libcurl
 - CSS parsing, selector matching, cascading, and basic block/inline layout
-- HarfBuzz text shaping and FreeType glyph rasterization\n- Software rendering with BMP export
+- HarfBuzz text shaping and FreeType glyph rasterization
+- Software rendering with BMP export
 - Native Windows browser window with address bar, navigation history, and scrolling
 - Regression tests for the engine's core components
 
