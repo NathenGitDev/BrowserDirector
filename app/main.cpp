@@ -16,7 +16,7 @@ int load_remote(const std::string& address) {
  std::size_t shown=0;
  for(const auto& element:page.styled_elements){if(element.properties.empty()||shown>=12)continue;++shown;std::cout<<"  "<<element.tag;if(!element.id.empty())std::cout<<"#"<<element.id;if(!element.classes.empty())std::cout<<"."<<element.classes;std::cout<<" {";for(const auto& [name,value]:element.properties)std::cout<<" "<<name<<": "<<value<<";";std::cout<<" }\n";}
  std::cout<<"\nLayout (1024px viewport; estimated text metrics): "<<page.document_height<<"px document height\n";
- std::size_t layout_shown=0;
+ std::cout<<"Text layout: "<<page.text_lines.size()<<" line boxes\n";\n std::size_t text_lines_shown=0;\n for(const auto& line:page.text_lines){if(text_lines_shown++>=8)break;std::cout<<"  line ("<<line.x<<","<<line.y<<") width="<<line.width<<" : "<<line.text<<"\\n";}\n std::size_t layout_shown=0;
  for(const auto& box:page.layout_boxes){
   if(layout_shown++>=12)break;
   std::cout<<"  "<<box.tag;
