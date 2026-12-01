@@ -66,10 +66,20 @@ Edges edge_values(const css::ComputedStyle& style, const std::string& property, 
     if (parts.empty() || parts.size() > 4) return {};
     std::vector<double> values;
     for (const auto& part : parts) values.push_back(length(part, reference));
-    if (values.size() == 1) return {values[0], values[0], values[0], values[0]};
-    if (values.size() == 2) return {values[0], values[1], values[0], values[1]};
-    if (values.size() == 3) return {values[0], values[1], values[2], values[1]};
-    return {values[0], values[1], values[2], values[3]};
+    Edges result;
+    if (values.size() == 1) result = {values[0], values[0], values[0], values[0]};
+    else if (values.size() == 2) result = {values[0], values[1], values[0], values[1]};
+    else if (values.size() == 3) result = {values[0], values[1], values[2], values[1]};
+    else result = {values[0], values[1], values[2], values[3]};
+    const auto top = style.find(property + "-top");
+    const auto right = style.find(property + "-right");
+    const auto bottom = style.find(property + "-bottom");
+    const auto left = style.find(property + "-left");
+    if (top != style.end()) result.top = length(top->second, reference);
+    if (right != style.end()) result.right = length(right->second, reference);
+    if (bottom != style.end()) result.bottom = length(bottom->second, reference);
+    if (left != style.end()) result.left = length(left->second, reference);
+    return result;
 }
 
 double side_value(const css::ComputedStyle& style, const std::string& property,
