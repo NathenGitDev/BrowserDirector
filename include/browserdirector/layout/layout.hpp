@@ -3,6 +3,8 @@
 #include "browserdirector/css/style.hpp"
 #include "browserdirector/html/dom.hpp"
 
+#include <cstddef>
+#include <string>
 #include <vector>
 
 namespace browserdirector::layout {
@@ -30,10 +32,24 @@ struct LayoutBox {
     Rect border_box;
 };
 
+struct TextFragment {
+    const html::Node* text_node{nullptr};
+    std::string text;
+    Rect bounds;
+};
+
+struct LineBox {
+    Rect bounds;
+    std::size_t first_fragment{0};
+    std::size_t fragment_count{0};
+};
+
 struct LayoutResult {
     double viewport_width{0};
     double document_height{0};
     std::vector<LayoutBox> boxes;
+    std::vector<LineBox> lines;
+    std::vector<TextFragment> text_fragments;
 };
 
 class LayoutEngine {
