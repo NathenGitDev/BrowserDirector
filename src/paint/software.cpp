@@ -120,8 +120,6 @@ void SoftwareSurface::draw_text(const layout::Rect& rect, const std::string& tex
     const double baseline = rect.y + (rect.height - run.line_height) / 2.0 + run.ascent;
     font::TextShaper::rasterize(run, rect.x, baseline,
         [&](int x, int y, std::uint8_t coverage) {
-            if (x < rect.x || y < rect.y || x >= rect.x + rect.width ||
-                y >= rect.y + rect.height) return;
             Color source = color;
             source.alpha = static_cast<unsigned char>(
                 (static_cast<unsigned>(color.alpha) * coverage + 127U) / 255U);
