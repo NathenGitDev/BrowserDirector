@@ -46,15 +46,16 @@ bool is_classic_javascript_type(const std::string& raw_type) {
 }
 
 void visit(const html::Node& node, ScriptDiscoveryOptions options,
-           ScriptDiscoveryResult& result) {
+           ScriptDiscoveryResult& result, std::size_t& next_document_order) {
     if (node.type == html::NodeType::Element && node.name == "script") {
+        const std::size_t document_order = next_document_order++;
         if (result.scripts.size() >= options.maximum_scripts) {
             ++result.rejected_script_count;
             return;
         }
 
         Script script;
-        script.document_order = result.scripts.size();
+        script.document_order = document_order;
         script.declared_type = trim_ascii(node.attribute("type"));
         script.external = has_attribute(node, "src");
         script.source_url = node.attribute("src");
@@ -93,7 +94,7 @@ void visit(const html::Node& node, ScriptDiscoveryOptions options,
     }
 
     for (const auto& child : node.children)
-        visit(*child, options, result);
+        visit(*child, options, result, next_document_order);
 }
 
 } // namespace
@@ -101,7 +102,8 @@ void visit(const html::Node& node, ScriptDiscoveryOptions options,
 ScriptDiscoveryResult discover_scripts(const html::Node& document,
                                        ScriptDiscoveryOptions options) {
     ScriptDiscoveryResult result;
-    visit(document, options, result);
+    std::size_t next_document_order = 0;
+    visit(document, options, result, next_document_order);
     return result;
 }
 
