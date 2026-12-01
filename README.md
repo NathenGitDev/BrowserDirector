@@ -28,11 +28,13 @@ include/browserdirector/     Public engine interfaces
   html/                      HTML parser, tokenizer, entities, and DOM
   js/                        JavaScript script discovery and runtime foundations
   layout/                    CSS box model and flow layout
+  paint/                     Display lists and software rasterization
   network/                   HTTP client API
 src/                         Engine implementations
   css/                       CSS parsing and cascade
   html/                       HTML parsing implementation
   layout/                    Box model and text flow implementation
+  paint/                     Software pixel renderer and BMP writer
   network/                    HTTP transport
 tests/                       Regression tests
 ```
@@ -45,10 +47,19 @@ ctest --test-dir build --output-on-failure
 ```
 Run against a local document or a remote URL:
 ```sh
-./build/browserdirector path/to/page.html\n./build/browserdirector path/to/feed.xml
+./build/browserdirector path/to/page.html
+./build/browserdirector path/to/feed.xml
 ./build/browserdirector http://example.com/
 ./build/browserdirector https://example.com/
 ```
+Render a local HTML/XML document into a full-page BMP image (viewport width defaults to 1024 CSS pixels):
+```sh
+./build/browserdirector --render path/to/page.html page.bmp
+./build/browserdirector --render path/to/page.html page.bmp 1280
+```
+
+The software surface is bounded to 16384 pixels per dimension and 64 million pixels total. BMP rendering currently accepts local documents. The built-in bitmap font is intentionally compact: lowercase ASCII is displayed using uppercase glyphs, and unsupported Unicode characters use a replacement glyph. This is a real raster output path, but not yet an interactive native window or a complete font renderer.
+
 On Windows, the executable may be under a configuration folder such as build/Debug.
 ## Roadmap
 1. Improve CSS2 selector coverage, pseudo-classes, media rules, and shorthand expansion
