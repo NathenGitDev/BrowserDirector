@@ -4,6 +4,7 @@ BrowserDirector is an experimental C++20 browser-engine project focused on the e
 - HTML tokenization, tolerant tree construction, and a lightweight DOM
 - HTML character references in text, attributes, `title`, and `textarea`; includes common named entities, decimal/hex numeric references, Unicode UTF-8 output, and invalid-codepoint replacement
 - Raw-text handling for `script`, `style`, `textarea`, and `title` contents, so embedded less-than signs are not mistaken for tags
+- JavaScript script discovery: inline and external classic scripts, module/data-block classification, document order, and external `async`/`defer` scheduling metadata; scripts are not executed yet
 - Basic implied closing of paragraphs and headings, plus common optional-end-tag handling for list and table cells
 - URL parsing and relative URL resolution
 - HTTP/1.1 GET and HTTPS through optional libcurl, with bounded redirects, timeouts, and response-size limits
@@ -21,6 +22,7 @@ app/                         Command-line application
 include/browserdirector/     Public engine interfaces
   css/                       CSS tokenizer, parser, selectors, style model
   html/                      HTML parser, tokenizer, entities, and DOM
+  js/                        JavaScript script discovery and runtime foundations
   layout/                    CSS box model and flow layout
   network/                   HTTP client API
 src/                         Engine implementations
@@ -50,7 +52,7 @@ On Windows, the executable may be under a configuration folder such as build/Deb
 3. Decode and render images and text
 4. Add forms, tables, and frames
 5. Build the browser shell: navigation, history, bookmarks, and diagnostics
-6. Add a constrained early-web JavaScript compatibility layer
-Unsupported legacy features should be reported rather than silently pretending to work.
+6. Add a constrained early-web JavaScript compatibility layer and interpreter
+Script discovery is implemented, but JavaScript execution, DOM bindings, timers, and module loading are not yet implemented. Unsupported script types are identified rather than executed. Unsupported legacy features should be reported rather than silently pretending to work.
 ## License
 BSD-3-Clause. See [LICENSE](LICENSE).
