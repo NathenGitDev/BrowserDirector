@@ -172,6 +172,23 @@ int main(){
  assert(preline_result.text_fragments[0].text=="a");
  assert(preline_result.text_fragments[1].text=="b");
  assert(preline_result.text_fragments[2].text=="c");
+ auto prewrap_doc=parser.parse("<div style='width: 16px; white-space: pre-wrap'>ab cd</div>");
+ const auto prewrap_styles=styles.compute(*prewrap_doc,{});
+ const auto prewrap_result=layout_engine.layout(*prewrap_doc,prewrap_styles,100.0);
+ std::string prewrap_text;
+ for(const auto& fragment:prewrap_result.text_fragments)prewrap_text+=fragment.text;
+ assert(prewrap_text=="ab cd");
+ assert(prewrap_result.lines.size()>=2);
+ auto negative_margin_doc=parser.parse("<div style='margin: 0'><p style='margin-top: 0; margin-bottom: 20px; height: 10px'>first</p><p style='margin-top: -5px; margin-bottom: 0; height: 10px'>second</p></div>");
+ const auto negative_margin_styles=styles.compute(*negative_margin_doc,{});
+ const auto negative_margin_result=layout_engine.layout(*negative_margin_doc,negative_margin_styles,200.0);
+ const Node* negative_second=nullptr;
+ for(const auto& item:negative_margin_styles)
+  if(item.node->name=="p"&&item.node->text_content()=="second")negative_second=item.node;
+ bool negative_collapse_checked=false;
+ for(const auto& box:negative_margin_result.boxes)
+  if(box.node==negative_second){negative_collapse_checked=true;assert(box.border_box.y==25.0);}
+ assert(negative_collapse_checked);
 
 
  std::cout<<"BrowserDirector tests passed\n";
