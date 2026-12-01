@@ -237,20 +237,20 @@ struct LineBuilder {
     }
 
     void add_word(const html::Node& text_node, const std::string& word,
-                  const css::ComputedStyle& style) {
+                  const css::ComputedStyle& style, bool allow_wrap = true) {
         if (word.empty()) return;
         const double size = font_size(style);
         const double glyph_width = size * 0.5;
         const double word_width = static_cast<double>(word.size()) * glyph_width;
         const double gap_width = size * 0.25;
-        if (has_content && pending_space &&
+        if (allow_wrap && has_content && pending_space &&
             cursor_x + gap_width + word_width > origin_x + max_width)
             flush();
         if (has_content && pending_space) cursor_x += gap_width;
         pending_space = false;
 
         const double usable_width = std::max(glyph_width, origin_x + max_width - cursor_x);
-        if (word_width <= usable_width) {
+        if (word_width <= usable_width || !allow_wrap) {
             result.text_fragments.push_back({&text_node, word,
                 {cursor_x, y, word_width, line_height(style, size)}});
             cursor_x += word_width;
@@ -279,12 +279,61 @@ struct LineBuilder {
         has_content = true;
     }
 
+    void add_preserved_text(const html::Node& node, const std::string& text,
+                            const css::ComputedStyle& style, bool allow_wrap) {
+        const double size = font_size(style);
+        const double glyph_width = size * 0.5;
+        const double glyph_height = line_height(style, size);
+        std::string run;
+        auto emit = [&]() {
+            if (run.empty()) return;
+            const double width = static_cast<double>(run.size()) * glyph_width;
+            result.text_fragments.push_back({&node, run, {cursor_x, y, width, glyph_height}});
+            cursor_x += width;
+            height = std::max(height, glyph_height);
+            has_content = true;
+            run.clear();
+        };
+        for (std::size_t i = 0; i < text.size(); ++i) {
+            const char ch = text[i];
+            if (ch == '\\r') continue;
+            if (ch == '\\n') {
+                emit();
+                pending_space = false;
+                flush(true);
+                continue;
+            }
+            const std::string glyph = ch == '\\t' ? "    " : std::string(1, ch);
+            const double glyphs_width = static_cast<double>(glyph.size()) * glyph_width;
+            if (allow_wrap && !run.empty() &&
+                cursor_x + static_cast<double>(run.size()) * glyph_width + glyphs_width >
+                    origin_x + max_width) {
+                emit();
+                flush();
+            } else if (allow_wrap && run.empty() && has_content &&
+                       cursor_x + glyphs_width > origin_x + max_width) {
+                flush();
+            }
+            run += glyph;
+        }
+        emit();
+        pending_space = false;
+    }
+
     void add_text(const html::Node& node, const css::ComputedStyle& style) {
+        const auto white_space_it = style.find("white-space");
+        const std::string white_space = white_space_it == style.end()
+            ? "normal" : white_space_it->second;
+        if (white_space == "pre" || white_space == "pre-wrap") {
+            add_preserved_text(node, node.data, style, white_space == "pre-wrap");
+            return;
+        }
+        const bool allow_wrap = white_space != "nowrap";
         std::string word;
         for (unsigned char ch : node.data) {
             if (std::isspace(ch)) {
                 if (!word.empty()) {
-                    add_word(node, word, style);
+                    add_word(node, word, style, allow_wrap);
                     word.clear();
                 }
                 if (has_content) pending_space = true;
@@ -292,7 +341,7 @@ struct LineBuilder {
                 word += static_cast<char>(ch);
             }
         }
-        if (!word.empty()) add_word(node, word, style);
+        if (!word.empty()) add_word(node, word, style, allow_wrap);
     }
 };
 
