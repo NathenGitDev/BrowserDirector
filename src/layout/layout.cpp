@@ -60,17 +60,19 @@ std::vector<std::string> words(const std::string& value) {
 }
 
 Edges edge_values(const css::ComputedStyle& style, const std::string& property, double reference) {
-    const auto found = style.find(property);
-    if (found == style.end()) return {};
-    const auto parts = words(found->second);
-    if (parts.empty() || parts.size() > 4) return {};
-    std::vector<double> values;
-    for (const auto& part : parts) values.push_back(length(part, reference));
     Edges result;
-    if (values.size() == 1) result = {values[0], values[0], values[0], values[0]};
-    else if (values.size() == 2) result = {values[0], values[1], values[0], values[1]};
-    else if (values.size() == 3) result = {values[0], values[1], values[2], values[1]};
-    else result = {values[0], values[1], values[2], values[3]};
+    const auto found = style.find(property);
+    if (found != style.end()) {
+        const auto parts = words(found->second);
+        if (!parts.empty() && parts.size() <= 4) {
+            std::vector<double> values;
+            for (const auto& part : parts) values.push_back(length(part, reference));
+            if (values.size() == 1) result = {values[0], values[0], values[0], values[0]};
+            else if (values.size() == 2) result = {values[0], values[1], values[0], values[1]};
+            else if (values.size() == 3) result = {values[0], values[1], values[2], values[1]};
+            else result = {values[0], values[1], values[2], values[3]};
+        }
+    }
     const auto top = style.find(property + "-top");
     const auto right = style.find(property + "-right");
     const auto bottom = style.find(property + "-bottom");
