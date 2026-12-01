@@ -49,7 +49,6 @@ int main(){
  auto sizing_doc=parser.parse("<div id='parent' style='width: 300px'><div id='center' style='width: 200px; max-width: 100px; margin-left: auto; margin-right: auto; height: 10px; min-height: 30px; max-height: 20px'></div><div id='border' style='box-sizing: border-box; width: 100px; padding: 10px; border: 2px solid black'></div><div id='percent' style='width: 50%'></div><div id='minmax' style='width: 200px; min-width: 150px; max-width: 100px; margin: auto'></div><div id='sides' style='width: 100px; margin-left: 7px; padding-left: 5px'></div></div>");
  const auto sizing_styles=styles.compute(*sizing_doc,{});
  const auto sizing_result=layout_engine.layout(*sizing_doc,sizing_styles,400.0);
- const Node* center_node=sizing_doc->first_element("div");
  const Node* border_node=nullptr;
  const Node* percent_node=nullptr;
  const Node* minmax_node=nullptr;
@@ -71,7 +70,6 @@ int main(){
   if(box.node==minmax_node){checked_minmax=true;assert(box.content.width==150.0);assert(box.margin.left==75.0&&box.margin.right==75.0);}\n  if(box.node==sides_node){checked_sides=true;assert(box.margin.left==7.0);assert(box.padding.left==5.0);}
  }
  assert(checked_center&&checked_border&&checked_percent&&checked_minmax&&checked_sides);
- assert(center_node!=nullptr);
  assert(!layout_engine.layout(*sizing_doc,sizing_styles,-20.0).boxes.empty());
  assert(!layout_result.lines.empty()&&!layout_result.text_fragments.empty());
  bool saw_hello=false,saw_world=false;
