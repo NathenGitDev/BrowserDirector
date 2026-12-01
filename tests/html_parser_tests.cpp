@@ -155,6 +155,15 @@ int main(){
   if(contains_nowrap&&line.fragment_count==2)nowrap_single_line=true;
  }
  assert(preserved_spaces&&preserved_newline&&nowrap_single_line&&nowrap_node);
+ auto unicode_doc=parser.parse("<div style='width: 8px'>你好</div>");
+ const auto unicode_styles=styles.compute(*unicode_doc,{});
+ const auto unicode_result=layout_engine.layout(*unicode_doc,unicode_styles,100.0);
+ assert(unicode_result.lines.size()==2);
+ assert(unicode_result.text_fragments.size()==2);
+ assert(unicode_result.text_fragments[0].text=="你");
+ assert(unicode_result.text_fragments[1].text=="好");
+ assert(unicode_result.text_fragments[0].bounds.width==8.0);
+ assert(unicode_result.text_fragments[1].bounds.width==8.0);
 
 
  std::cout<<"BrowserDirector tests passed\n";
