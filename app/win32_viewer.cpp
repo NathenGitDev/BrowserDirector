@@ -83,6 +83,16 @@ void update_scrollbar(HWND window, BrowserState& state) {
     SetScrollInfo(window, SB_VERT, &info, TRUE);
 }
 
+LRESULT CALLBACK address_proc(HWND edit, UINT message, WPARAM wparam, LPARAM lparam,
+                                UINT_PTR, DWORD_PTR parent_value) {
+    if (message == WM_KEYDOWN && wparam == VK_RETURN) {
+        SendMessageW(reinterpret_cast<HWND>(parent_value), WM_COMMAND,
+                     MAKEWPARAM(address_id, BN_CLICKED), reinterpret_cast<LPARAM>(edit));
+        return 0;
+    }
+    return DefSubclassProc(edit, message, wparam, lparam);
+}
+
 bool render_page(HWND window, BrowserState& state, const std::wstring& location) {
     const std::string address = narrow(location);
     std::string source;
@@ -209,6 +219,8 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
         state->go = CreateWindowW(L"BUTTON", L"Go", WS_CHILD | WS_VISIBLE | WS_TABSTOP,
             616, 8, 64, 26, window, reinterpret_cast<HMENU>(go_id), nullptr, nullptr);
         SendMessageW(state->address, EM_SETLIMITTEXT, 4096, 0);
+        SetWindowSubclass(state->address, address_proc, 1,
+                          reinterpret_cast<DWORD_PTR>(window));
         return 0;
     }
     case WM_SIZE: {
@@ -220,8 +232,7 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
     }
     case WM_COMMAND:
         if (LOWORD(wparam) == go_id ||
-            (LOWORD(wparam) == address_id && HIWORD(wparam) == EN_UPDATE &&
-             (GetKeyState(VK_RETURN) & 0x8000))) {
+            (LOWORD(wparam) == address_id && HIWORD(wparam) == BN_CLICKED)) {
             navigate(window, *state);
             return 0;
         }
