@@ -10,12 +10,26 @@ std::string trim(std::string s){auto a=s.find_first_not_of(" \t\r\n");if(a==s.np
 void walk(const html::Node& node,const std::vector<StyleSheet>& sheets,const ComputedStyle* parent,std::vector<StyledNode>& out){
  if(node.type==html::NodeType::Element){
   ComputedStyle style;if(parent)for(const auto& [k,v]:*parent)if(inherited(k))style[k]=v;
-  if(node.name=="body"){style["display"]="block";style["margin"]="8px";}
-  if(node.name=="div"||node.name=="p"||node.name=="h1"||node.name=="h2"||node.name=="h3"||node.name=="ul"||node.name=="ol"||node.name=="li")style["display"]="block";
-  if(node.name=="span"||node.name=="a"||node.name=="b"||node.name=="i"||node.name=="em"||node.name=="strong")style["display"]="inline";
-  if(node.name=="a")style["color"]="#0000ee";
+  if(node.name=="html"||node.name=="body"||node.name=="div"||node.name=="p"||node.name=="section"||node.name=="article"||node.name=="header"||node.name=="footer"||node.name=="main"||node.name=="h1"||node.name=="h2"||node.name=="h3"||node.name=="h4"||node.name=="h5"||node.name=="h6"||node.name=="ul"||node.name=="ol"||node.name=="li"||node.name=="blockquote"||node.name=="pre"||node.name=="hr")style["display"]="block";
+  if(node.name=="body")style["margin"]="8px";
+  if(node.name=="p")style["margin"]="16px 0";
+  if(node.name=="h1"){style["font-size"]="32px";style["font-weight"]="bold";style["margin"]="21px 0";}
+  if(node.name=="h2"){style["font-size"]="24px";style["font-weight"]="bold";style["margin"]="20px 0";}
+  if(node.name=="h3"){style["font-size"]="19px";style["font-weight"]="bold";style["margin"]="18px 0";}
+  if(node.name=="h4"){style["font-size"]="16px";style["font-weight"]="bold";style["margin"]="21px 0";}
+  if(node.name=="h5"){style["font-size"]="13px";style["font-weight"]="bold";style["margin"]="22px 0";}
+  if(node.name=="h6"){style["font-size"]="11px";style["font-weight"]="bold";style["margin"]="24px 0";}
+  if(node.name=="ul"||node.name=="ol"){style["margin"]="16px 0";style["padding-left"]="40px";}
+  if(node.name=="li")style["display"]="list-item";
+  if(node.name=="blockquote")style["margin"]="16px 40px";
+  if(node.name=="pre"){style["font-family"]="monospace";style["white-space"]="pre";}
+  if(node.name=="code"||node.name=="kbd"||node.name=="samp")style["font-family"]="monospace";
+  if(node.name=="span"||node.name=="a"||node.name=="b"||node.name=="i"||node.name=="em"||node.name=="strong"||node.name=="code"||node.name=="small")style["display"]="inline";
+  if(node.name=="a"){style["color"]="#0000ee";style["text-decoration"]="underline";}
   if(node.name=="b"||node.name=="strong")style["font-weight"]="bold";
   if(node.name=="i"||node.name=="em")style["font-style"]="italic";
+  if(node.name=="small")style["font-size"]="13px";
+  if(node.name=="head"||node.name=="title"||node.name=="style"||node.name=="script"||node.name=="meta"||node.name=="link")style["display"]="none";
   struct Winner{Specificity spec;std::size_t order;bool important;std::string value;};std::unordered_map<std::string,Winner> winners;
   std::size_t order=0;
   auto apply=[&](const std::string& key,const std::string& value,bool important,Specificity spec,std::size_t source_order){auto it=winners.find(key);auto candidate=std::tuple{important,spec.ids,spec.classes,spec.types,source_order};if(it==winners.end()||candidate>std::tuple{it->second.important,it->second.spec.ids,it->second.spec.classes,it->second.spec.types,it->second.order})winners[key]={spec,source_order,important,value};};
