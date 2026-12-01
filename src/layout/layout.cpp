@@ -98,33 +98,155 @@ const css::ComputedStyle& style_for(const html::Node& node, const StyleMap& styl
     return found == styles.end() ? empty : found->second;
 }
 
+bool hidden_element(const html::Node& node) {
+    return node.name == "head" || node.name == "title" || node.name == "style" ||
+        node.name == "script" || node.name == "meta" || node.name == "link" ||
+        node.name == "noscript";
+}
+
 bool is_block(const html::Node& node, const css::ComputedStyle& style) {
     const auto display = style.find("display");
-    if (display != style.end()) return display->second == "block" || display->second == "list-item";
+    if (display != style.end())
+        return display->second == "block" || display->second == "list-item" ||
+            display->second == "table" || display->second == "flex";
     return node.name == "html" || node.name == "body" || node.name == "div" ||
         node.name == "p" || node.name == "section" || node.name == "article" ||
         node.name == "header" || node.name == "footer" || node.name == "main" ||
         node.name == "h1" || node.name == "h2" || node.name == "h3" ||
+        node.name == "h4" || node.name == "h5" || node.name == "h6" ||
         node.name == "ul" || node.name == "ol" || node.name == "li" ||
-        node.name == "table" || node.name == "form" || node.name == "blockquote";
+        node.name == "table" || node.name == "form" || node.name == "blockquote" ||
+        node.name == "pre" || node.name == "hr";
 }
 
-double estimated_text_width(const html::Node& node) {
-    return static_cast<double>(node.text_content().size()) * 8.0;
+double font_size(const css::ComputedStyle& style) {
+    const auto found = style.find("font-size");
+    return found == style.end() ? 16.0 : std::max(1.0, length(found->second, 16.0, 16.0));
+}
+
+double line_height(const css::ComputedStyle& style, double size) {
+    const auto found = style.find("line-height");
+    if (found == style.end() || found->second == "normal") return size * 1.2;
+    const auto value = trim(found->second);
+    if (value.find("px") != std::string::npos) return std::max(size, length(value, size));
+    const double multiplier = number(value, 1.2);
+    return multiplier > 0.0 ? std::max(size, multiplier * size) : size * 1.2;
+}
+
+struct LineBuilder {
+    LayoutResult& result;
+    double origin_x;
+    double y;
+    double max_width;
+    double cursor_x;
+    double height{0.0};
+    std::size_t first_fragment;
+    bool has_content{false};
+
+    LineBuilder(LayoutResult& output, double x, double top, double width)
+        : result(output), origin_x(x), y(top), max_width(std::max(1.0, width)),
+          cursor_x(x), first_fragment(output.text_fragments.size()) {}
+
+    void flush(bool force = false) {
+        if (!has_content && !force) return;
+        result.lines.push_back({{origin_x, y, cursor_x - origin_x, std::max(1.0, height)},
+            first_fragment, result.text_fragments.size() - first_fragment});
+        y += std::max(1.0, height);
+        cursor_x = origin_x;
+        height = 0.0;
+        first_fragment = result.text_fragments.size();
+        has_content = false;
+    }
+
+    void add_word(const html::Node& text_node, const std::string& word,
+                  const css::ComputedStyle& style) {
+        if (word.empty()) return;
+        const double size = font_size(style);
+        const double glyph_width = size * 0.5;
+        const double word_width = static_cast<double>(word.size()) * glyph_width;
+        const double gap_width = size * 0.25;
+        if (has_content && cursor_x + gap_width + word_width > origin_x + max_width)
+            flush();
+        if (has_content) cursor_x += gap_width;
+        const double usable_width = std::max(glyph_width, origin_x + max_width - cursor_x);
+        if (word_width <= usable_width) {
+            result.text_fragments.push_back({&text_node, word,
+                {cursor_x, y, word_width, line_height(style, size)}});
+            cursor_x += word_width;
+        } else {
+            std::string piece;
+            for (char ch : word) {
+                const double char_width = glyph_width;
+                if (!piece.empty() && cursor_x + char_width > origin_x + max_width) {
+                    result.text_fragments.push_back({&text_node, piece,
+                        {cursor_x - static_cast<double>(piece.size()) * glyph_width, y,
+                         static_cast<double>(piece.size()) * glyph_width, line_height(style, size)}});
+                    flush();
+                    piece.clear();
+                }
+                piece += ch;
+                cursor_x += char_width;
+                height = std::max(height, line_height(style, size));
+                has_content = true;
+            }
+            if (!piece.empty()) {
+                const double piece_width = static_cast<double>(piece.size()) * glyph_width;
+                result.text_fragments.push_back({&text_node, piece,
+                    {cursor_x - piece_width, y, piece_width, line_height(style, size)}});
+            }
+        }
+        height = std::max(height, line_height(style, size));
+        has_content = true;
+    }
+
+    void add_text(const html::Node& node, const css::ComputedStyle& style) {
+        std::string word;
+        bool pending_space = false;
+        for (unsigned char ch : node.data) {
+            if (std::isspace(ch)) {
+                if (!word.empty()) {
+                    add_word(node, word, style);
+                    word.clear();
+                }
+                pending_space = true;
+            } else {
+                if (pending_space && has_content && cursor_x > origin_x)
+                    cursor_x += font_size(style) * 0.25;
+                pending_space = false;
+                word += static_cast<char>(ch);
+            }
+        }
+        if (!word.empty()) add_word(node, word, style);
+    }
+};
+
+void append_inline(const html::Node& node, const css::ComputedStyle& inherited_style,
+                   const StyleMap& styles, LineBuilder& line) {
+    if (node.type == html::NodeType::Text) {
+        line.add_text(node, inherited_style);
+        return;
+    }
+    if (node.type != html::NodeType::Element || hidden_element(node)) return;
+    const auto& style = style_for(node, styles);
+    const auto display = style.find("display");
+    if (display != style.end() && display->second == "none") return;
+    if (node.name == "br") {
+        line.flush(true);
+        return;
+    }
+    for (const auto& child : node.children) append_inline(*child, style, styles, line);
 }
 
 double layout_node(const html::Node& node, double x, double y, double available_width,
                    const StyleMap& styles, LayoutResult& result) {
-    if (node.type != html::NodeType::Element) return 0.0;
+    if (node.type != html::NodeType::Element || hidden_element(node)) return 0.0;
     const auto& style = style_for(node, styles);
     const auto display = style.find("display");
     if (display != style.end() && display->second == "none") return 0.0;
 
-    const bool block = is_block(node, style);
     const auto margin = edge_values(style, "margin", available_width);
     const auto padding = edge_values(style, "padding", available_width);
     const auto border = border_values(style, available_width);
-
     const auto width_it = style.find("width");
     const bool auto_width = width_it == style.end() || width_it->second == "auto";
     const double horizontal_extras = margin.left + margin.right + padding.left +
@@ -141,45 +263,27 @@ double layout_node(const html::Node& node, double x, double y, double available_
     const double content_y = y + margin.top + border.top + padding.top;
     double content_height = 0.0;
 
-    if (!block) {
-        content_width = auto_width
-            ? std::min(std::max(estimated_text_width(node), 8.0),
-                       std::max(8.0, available_width - horizontal_extras))
-            : content_width;
-        content_height = 18.0;
+    if (!is_block(node, style)) {
+        LineBuilder inline_line(result, content_x, content_y, content_width);
+        for (const auto& child : node.children) append_inline(*child, style, styles, inline_line);
+        inline_line.flush();
+        content_height = inline_line.y - content_y;
     } else {
         double block_y = content_y;
-        double inline_x = content_x;
-        double inline_line_height = 0.0;
+        LineBuilder line(result, content_x, block_y, content_width);
         for (const auto& child : node.children) {
-            if (child->type != html::NodeType::Element) continue;
-            const auto& child_style = style_for(*child, styles);
-            const bool child_block = is_block(*child, child_style);
-            if (child_block) {
-                if (inline_x > content_x) {
-                    block_y += inline_line_height;
-                    inline_x = content_x;
-                    inline_line_height = 0.0;
-                }
-                const double child_height = layout_node(*child, content_x, block_y,
-                    content_width, styles, result);
-                block_y += child_height;
+            if (child->type == html::NodeType::Element && !hidden_element(*child) &&
+                is_block(*child, style_for(*child, styles))) {
+                line.flush();
+                block_y = line.y;
+                block_y += layout_node(*child, content_x, block_y, content_width, styles, result);
+                line = LineBuilder(result, content_x, block_y, content_width);
             } else {
-                const double child_width = std::min(
-                    std::max(estimated_text_width(*child), 8.0), content_width);
-                if (inline_x > content_x && inline_x + child_width > content_x + content_width) {
-                    block_y += std::max(18.0, inline_line_height);
-                    inline_x = content_x;
-                    inline_line_height = 0.0;
-                }
-                const double child_height = layout_node(*child, inline_x, block_y,
-                    std::max(8.0, content_x + content_width - inline_x), styles, result);
-                inline_x += child_width;
-                inline_line_height = std::max(inline_line_height, child_height);
+                append_inline(*child, style, styles, line);
             }
         }
-        if (inline_x > content_x) block_y += inline_line_height;
-        content_height = std::max(0.0, block_y - content_y);
+        line.flush();
+        content_height = line.y - content_y;
     }
 
     const auto height_it = style.find("height");
@@ -214,9 +318,9 @@ LayoutResult LayoutEngine::layout(const html::Node& document,
 
     double cursor_y = 0.0;
     for (const auto& child : document.children) {
-        if (child->type != html::NodeType::Element) continue;
-        cursor_y += layout_node(*child, 0.0, cursor_y, result.viewport_width,
-                                style_map, result);
+        if (child->type == html::NodeType::Element)
+            cursor_y += layout_node(*child, 0.0, cursor_y, result.viewport_width,
+                                    style_map, result);
     }
     result.document_height = cursor_y;
     return result;
