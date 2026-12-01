@@ -352,16 +352,32 @@ double layout_node(const html::Node& node, double x, double y, double available_
         content_height = inline_line.y - content_y;
     } else {
         double block_y = content_y;
+        double previous_bottom_margin = 0.0;
+        bool previous_was_block = false;
         LineBuilder line(result, content_x, block_y, content_width);
         for (const auto& child : node.children) {
             if (child->type == html::NodeType::Element && !hidden_element(*child) &&
                 is_block(*child, style_for(*child, styles))) {
                 line.flush();
                 block_y = line.y;
+                const auto& child_style = style_for(*child, styles);
+                const auto child_margin = edge_values(child_style, "margin", content_width);
+                if (previous_was_block) {
+                    const double next_top = child_margin.top;
+                    double collapsed = previous_bottom_margin + next_top;
+                    if (previous_bottom_margin >= 0.0 && next_top >= 0.0)
+                        collapsed = std::max(previous_bottom_margin, next_top);
+                    else if (previous_bottom_margin <= 0.0 && next_top <= 0.0)
+                        collapsed = std::min(previous_bottom_margin, next_top);
+                    block_y -= previous_bottom_margin + next_top - collapsed;
+                }
                 block_y += layout_node(*child, content_x, block_y, content_width, styles, result);
+                previous_bottom_margin = child_margin.bottom;
+                previous_was_block = true;
                 line.reset(block_y);
             } else {
                 append_inline(*child, style, styles, line);
+                if (line.has_content) previous_was_block = false;
             }
         }
         line.flush();
