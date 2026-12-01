@@ -16,6 +16,7 @@ app/                         Command-line application
 include/browserdirector/     Public engine interfaces
   css/                       CSS tokenizer, parser, selectors, style model
   html/                      HTML tokenizer, DOM, and parser
+  layout/                    CSS box model and flow layout
   network/                   HTTP client API
 src/                         Engine implementations
   css/                       CSS parsing and cascade
@@ -39,7 +40,7 @@ Run against a local document or a remote URL:
 On Windows, the executable may be under a configuration folder such as build/Debug.
 ## Roadmap
 1. Improve CSS2 selector coverage, pseudo-classes, media rules, and shorthand expansion
-2. Add CSS box model and block/inline layout
+2. Improve block formatting, inline line breaking, margin collapsing, and CSS2 layout behavior
 3. Decode and render images and text
 4. Add forms, tables, and frames
 5. Build the browser shell: navigation, history, bookmarks, and diagnostics
