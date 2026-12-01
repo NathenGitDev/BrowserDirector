@@ -132,6 +132,7 @@ ShapedText TextShaper::shape(const std::string& utf8, double pixel_size,
     ShapedText result;
     if (utf8.empty()) return result;
     result.font_file = resolve_font(family, weight, italic).string();
+    result.pixel_size = pixel_size;
     Face face(result);
     set_size(face.get(), pixel_size);
     result.ascent = face.get()->size->metrics.ascender / 64.0;
@@ -172,6 +173,7 @@ void TextShaper::rasterize(const ShapedText& run, double origin_x, double baseli
     const std::function<void(int, int, std::uint8_t)>& pixel) {
     if (run.glyphs.empty() || run.font_file.empty() || !pixel) return;
     Face face(run);
+    set_size(face.get(), run.pixel_size);
     for (const auto& glyph : run.glyphs) {
         if (FT_Load_Glyph(face.get(), glyph.index, FT_LOAD_DEFAULT) != 0 ||
             FT_Render_Glyph(face.get()->glyph, FT_RENDER_MODE_NORMAL) != 0)
