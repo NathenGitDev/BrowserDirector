@@ -22,6 +22,9 @@ class Tokenizer {
 public:
     explicit Tokenizer(std::string_view input);
     [[nodiscard]] Token next();
+    // Consumes text up to (but not including) the matching closing tag.
+    // The next call to next() will return that closing tag normally.
+    [[nodiscard]] std::string raw_text_until_end_tag(std::string_view tag);
 private:
     std::string_view input_;
     std::size_t position_{0};
