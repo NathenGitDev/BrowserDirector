@@ -1,4 +1,5 @@
 #include "browserdirector/html/tokenizer.hpp"
+#include "browserdirector/html/entities.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -67,7 +68,7 @@ Token Tokenizer::text() {
     const auto end = input_.find('<', position_);
     const auto count = (end == std::string_view::npos ? input_.size() : end) - position_;
     Token token{TokenType::Text};
-    token.data = std::string(input_.substr(position_, count));
+    token.data = decode_character_references(input_.substr(position_, count));
     position_ += count;
     return token;
 }
@@ -83,7 +84,7 @@ Token Tokenizer::markup() {
     const auto end = input_.find('>', position_ + 1);
     if (end == std::string_view::npos) {
         Token token{TokenType::Text};
-        token.data = std::string(input_.substr(position_));
+        token.data = decode_character_references(input_.substr(position_));
         position_ = input_.size();
         return token;
     }
@@ -125,7 +126,7 @@ Token Tokenizer::markup() {
                 value = std::string(raw.substr(value_begin, p - value_begin));
             }
         }
-        token.attributes.push_back({std::move(name), std::move(value)});
+        token.attributes.push_back({std::move(name), decode_character_references(value)});
         if (p == before) ++p;
     }
     return token;
