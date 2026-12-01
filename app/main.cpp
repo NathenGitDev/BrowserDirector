@@ -162,9 +162,9 @@ int main(int argc, char** argv) {
     const bool render_mode = argc >= 2 && std::string(argv[1]) == "--render";
     if ((!render_mode && argc != 2) ||
         (render_mode && (argc < 4 || argc > 5))) {
-        std::cerr << "Usage:\\n"
-                  << "  browserdirector <http(s)://url | local-html-or-xml-file>\\n"
-                  << "  browserdirector --render <local-html-or-xml-file> <output.bmp> [viewport-width]\\n";
+        std::cerr << "Usage:\n"
+                  << "  browserdirector <http(s)://url | local-html-or-xml-file>\n"
+                  << "  browserdirector --render <local-html-or-xml-file> <output.bmp> [viewport-width]\n";
         return 2;
     }
     const std::string input_name = render_mode ? argv[2] : argv[1];
@@ -174,18 +174,18 @@ int main(int argc, char** argv) {
         viewport_width = std::strtod(argv[4], &end);
         if (end == argv[4] || *end != '\\0' || !std::isfinite(viewport_width) ||
             viewport_width < 64.0 || viewport_width > 16384.0) {
-            std::cerr << "Viewport width must be between 64 and 16384 pixels.\\n";
+            std::cerr << "Viewport width must be between 64 and 16384 pixels.\n";
             return 2;
         }
     }
     const auto url = browserdirector::parse_url(input_name);
     if (url.valid()) {
         if (!url.is_http()) {
-            std::cerr << "Only HTTP and HTTPS URLs are supported.\\n";
+            std::cerr << "Only HTTP and HTTPS URLs are supported.\n";
             return 2;
         }
         if (render_mode) {
-            std::cerr << "BMP rendering currently accepts local HTML/XML files only.\\n";
+            std::cerr << "BMP rendering currently accepts local HTML/XML files only.\n";
             return 2;
         }
         return load_remote(input_name);
@@ -267,11 +267,11 @@ int main(int argc, char** argv) {
     print_layout(layout_result);
     const browserdirector::paint::PaintEngine paint_engine;
     const auto display_list = paint_engine.build(layout_result, styled_nodes);
-    std::cout << "Paint display list: " << display_list.commands.size() << " commands\\n";
+    std::cout << "Paint display list: " << display_list.commands.size() << " commands\n";
     if (render_mode) {
         const double image_height = std::max(1.0, std::ceil(display_list.height));
         if (!std::isfinite(image_height) || image_height > 16384.0) {
-            std::cerr << "Document is too tall for a single BMP (maximum 16384 pixels).\\n";
+            std::cerr << "Document is too tall for a single BMP (maximum 16384 pixels).\n";
             return 1;
         }
         try {
@@ -281,13 +281,13 @@ int main(int argc, char** argv) {
             browserdirector::paint::render(display_list, surface);
             std::string error;
             if (!surface.write_bmp(argv[3], &error)) {
-                std::cerr << error << '\\n';
+                std::cerr << error << '\n';
                 return 1;
             }
             std::cout << "Rendered " << surface.width() << "x" << surface.height()
-                      << " pixels to " << argv[3] << "\\n";
+                      << " pixels to " << argv[3] << "\n";
         } catch (const std::exception& exception) {
-            std::cerr << "Could not create render surface: " << exception.what() << '\\n';
+            std::cerr << "Could not create render surface: " << exception.what() << '\n';
             return 1;
         }
     }
