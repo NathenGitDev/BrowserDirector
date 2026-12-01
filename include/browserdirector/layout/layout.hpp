@@ -55,7 +55,7 @@ struct LayoutResult {
 class LayoutEngine {
 public:
     // Computes a simplified CSS block/inline flow layout in CSS pixels.
-    // Text metrics are estimates; this is not a font shaper or painter.
+    // Text runs are measured with the same HarfBuzz font selection used by the painter.
     [[nodiscard]] LayoutResult layout(
         const html::Node& document,
         const std::vector<css::StyledNode>& styles,
