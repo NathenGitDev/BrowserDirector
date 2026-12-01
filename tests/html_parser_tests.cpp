@@ -164,6 +164,14 @@ int main(){
  assert(unicode_result.text_fragments[1].text=="好");
  assert(unicode_result.text_fragments[0].bounds.width==8.0);
  assert(unicode_result.text_fragments[1].bounds.width==8.0);
+ auto preline_doc=parser.parse("<div style='white-space: pre-line'>a  b\nc</div>");
+ const auto preline_styles=styles.compute(*preline_doc,{});
+ const auto preline_result=layout_engine.layout(*preline_doc,preline_styles,100.0);
+ assert(preline_result.lines.size()==2);
+ assert(preline_result.text_fragments.size()==3);
+ assert(preline_result.text_fragments[0].text=="a");
+ assert(preline_result.text_fragments[1].text=="b");
+ assert(preline_result.text_fragments[2].text=="c");
 
 
  std::cout<<"BrowserDirector tests passed\n";
