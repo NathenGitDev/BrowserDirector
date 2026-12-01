@@ -6,6 +6,9 @@
 #include "browserdirector/html/parser.hpp"
 #include "browserdirector/layout/layout.hpp"
 #include <fstream>
+#include <algorithm>
+#include <cctype>
+#include <filesystem>
 #include <iostream>
 #include <iterator>
 #include <string>
@@ -13,12 +16,52 @@
 
 namespace {
 
-void collect_inline_styles(const browserdirector::html::Node& node,
-                           browserdirector::css::Parser& parser,
-                           std::vector<browserdirector::css::StyleSheet>& sheets) {
-    if (node.type == browserdirector::html::NodeType::Element && node.name == "style")
+void collect_local_stylesheets(
+    const browserdirector::html::Node& node,
+    browserdirector::css::Parser& parser,
+    std::vector<browserdirector::css::StyleSheet>& sheets,
+    const std::filesystem::path& document_directory,
+    std::size_t& external_count) {
+    if (node.type == browserdirector::html::NodeType::Element && node.name == "style") {
         sheets.push_back(parser.parse(node.text_content()));
-    for (const auto& child : node.children) collect_inline_styles(*child, parser, sheets);
+    } else if (node.type == browserdirector::html::NodeType::Element && node.name == "link") {
+        std::string rel = node.attribute("rel");
+        std::transform(rel.begin(), rel.end(), rel.begin(),
+            [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        std::string href = node.attribute("href");
+        const bool stylesheet = rel.find("stylesheet") != std::string::npos;
+        const bool remote = href.rfind("http://", 0) == 0 ||
+            href.rfind("https://", 0) == 0 || href.rfind("//", 0) == 0;
+        if (stylesheet && !href.empty() && !remote && external_count < 16) {
+            const auto suffix = href.find_first_of("?#");
+            if (suffix != std::string::npos) href.resize(suffix);
+            const std::filesystem::path relative_path(href);
+            std::error_code error;
+            const auto root = std::filesystem::weakly_canonical(document_directory, error);
+            if (!error && !relative_path.is_absolute() && !relative_path.has_root_name()) {
+                const auto target = std::filesystem::weakly_canonical(root / relative_path, error);
+                if (!error) {
+                    const auto within_root = target.lexically_relative(root);
+                    const bool escapes_root = within_root.empty() ||
+                        (!within_root.empty() && *within_root.begin() == "..");
+                    if (!escapes_root && std::filesystem::is_regular_file(target, error) && !error) {
+                        const auto size = std::filesystem::file_size(target, error);
+                        if (!error && size <= 1024U * 1024U) {
+                            std::ifstream css_file(target, std::ios::binary);
+                            if (css_file) {
+                                const std::string source((std::istreambuf_iterator<char>(css_file)),
+                                    std::istreambuf_iterator<char>());
+                                sheets.push_back(parser.parse(source));
+                                ++external_count;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    for (const auto& child : node.children)
+        collect_local_stylesheets(*child, parser, sheets, document_directory, external_count);
 }
 
 void print_layout(const browserdirector::layout::LayoutResult& result) {
@@ -139,7 +182,12 @@ int main(int argc, char** argv) {
     auto dom = html_parser.parse(html);
     browserdirector::css::Parser css_parser;
     std::vector<browserdirector::css::StyleSheet> sheets;
-    collect_inline_styles(*dom, css_parser, sheets);
+    std::size_t external_stylesheet_count = 0;
+    const auto document_directory = std::filesystem::absolute(
+        std::filesystem::path(input_name)).parent_path();
+    collect_local_stylesheets(*dom, css_parser, sheets, document_directory,
+        external_stylesheet_count);
+    std::cout << "Stylesheets applied: " << sheets.size() << "\n";
     const browserdirector::css::StyleEngine style_engine;
     const auto styled_nodes = style_engine.compute(*dom, sheets);
     const browserdirector::layout::LayoutEngine layout_engine;
