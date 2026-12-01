@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cctype>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -94,9 +95,19 @@ LRESULT CALLBACK address_proc(HWND edit, UINT message, WPARAM wparam, LPARAM lpa
 }
 
 bool render_page(HWND window, BrowserState& state, const std::wstring& location) {
-    const std::string address = narrow(location);
+    std::string address = narrow(location);
     std::string source;
-    browserdirector::Url base = browserdirector::parse_url(address);
+    std::error_code path_error;
+    const bool drive_path = address.size() >= 3 &&
+        std::isalpha(static_cast<unsigned char>(address[0])) &&
+        address[1] == ':' && (address[2] == '\\\\' || address[2] == '/');
+    const bool local_path = drive_path || address.rfind("./", 0) == 0 ||
+        address.rfind("../", 0) == 0 || address.find('\\\\') != std::string::npos ||
+        std::filesystem::exists(std::filesystem::path(location), path_error);
+    if (!local_path && address.find("://") == std::string::npos)
+        address = "https://" + address;
+    browserdirector::Url base = local_path ? browserdirector::Url{} :
+        browserdirector::parse_url(address);
     if (base.valid()) {
         if (!base.is_http()) {
             state.status = L"Only HTTP and HTTPS pages are supported.";
