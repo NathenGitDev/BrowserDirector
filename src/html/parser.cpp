@@ -11,15 +11,24 @@ bool void_element(std::string_view name) {
         "link","meta","param","source","wbr","frame","isindex"};
     return std::find(std::begin(names), std::end(names), name) != std::end(names);
 }
+bool raw_text_element(std::string_view name) {
+    return name == "script" || name == "style" || name == "textarea" || name == "title";
+}
 bool closes_on_start(std::string_view current, std::string_view incoming) {
-    if (current == "p") return incoming == "p" || incoming == "div" || incoming == "table" ||
-        incoming == "h1" || incoming == "h2" || incoming == "h3" || incoming == "ul" ||
-        incoming == "ol" || incoming == "form";
+    if (current == "p") {
+        constexpr std::string_view blocks[] = {"address","article","aside","blockquote","div",
+            "dl","fieldset","footer","form","h1","h2","h3","h4","h5","h6","header",
+            "hr","main","nav","ol","p","pre","section","table","ul"};
+        return std::find(std::begin(blocks), std::end(blocks), incoming) != std::end(blocks);
+    }
     if (current == "li") return incoming == "li";
     if (current == "dt" || current == "dd") return incoming == "dt" || incoming == "dd";
     if (current == "option") return incoming == "option";
     if (current == "tr") return incoming == "tr";
     if (current == "td" || current == "th") return incoming == "td" || incoming == "th";
+    if (current.size() == 2 && current[0] == 'h' && current[1] >= '1' && current[1] <= '6')
+        return incoming.size() == 2 && incoming[0] == 'h' &&
+            incoming[1] >= '1' && incoming[1] <= '6';
     return false;
 }
 }
@@ -52,9 +61,6 @@ std::unique_ptr<Node> Parser::parse(std::string_view source) const {
             continue;
         }
         if (token.type != TokenType::StartTag || token.name.empty()) continue;
-        if (token.name == "html" || token.name == "head" || token.name == "body") {
-            // Explicit structural tags are retained; omitted tags remain tolerated.
-        }
         if (closes_on_start(stack.back()->name, token.name)) stack.pop_back();
         auto node = std::make_unique<Node>();
         node->type = NodeType::Element;
@@ -64,6 +70,18 @@ std::unique_ptr<Node> Parser::parse(std::string_view source) const {
         Node* inserted = node.get();
         stack.back()->children.push_back(std::move(node));
         ++count;
+        if (!token.self_closing && raw_text_element(inserted->name)) {
+            auto raw = tokenizer.raw_text_until_end_tag(inserted->name);
+            if (!raw.empty() && count < options_.maximum_nodes) {
+                auto text = std::make_unique<Node>();
+                text->type = NodeType::Text;
+                text->data = std::move(raw);
+                text->parent = inserted;
+                inserted->children.push_back(std::move(text));
+                ++count;
+            }
+            continue;
+        }
         if (!token.self_closing && !void_element(inserted->name)) stack.push_back(inserted);
     }
     return document;
