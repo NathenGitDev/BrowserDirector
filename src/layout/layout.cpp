@@ -198,12 +198,15 @@ struct LineBuilder {
     double cursor_x;
     double height{0.0};
     std::size_t first_fragment;
+    std::string text_align;
     bool has_content{false};
     bool pending_space{false};
 
-    LineBuilder(LayoutResult& output, double x, double top, double width)
+    LineBuilder(LayoutResult& output, double x, double top, double width,
+                std::string alignment = "left")
         : result(output), origin_x(x), y(top), max_width(std::max(1.0, width)),
-          cursor_x(x), first_fragment(output.text_fragments.size()) {}
+          cursor_x(x), first_fragment(output.text_fragments.size()),
+          text_align(std::move(alignment)) {}
 
     void reset(double top) {
         y = top;
@@ -216,8 +219,15 @@ struct LineBuilder {
 
     void flush(bool force = false) {
         if (!has_content && !force) return;
-        result.lines.push_back({{origin_x, y, cursor_x - origin_x, std::max(1.0, height)},
-            first_fragment, result.text_fragments.size() - first_fragment});
+        const double line_width = std::max(0.0, cursor_x - origin_x);
+        double offset = 0.0;
+        if (text_align == "center") offset = std::max(0.0, max_width - line_width) / 2.0;
+        else if (text_align == "right") offset = std::max(0.0, max_width - line_width);
+        const auto end_fragment = result.text_fragments.size();
+        for (std::size_t i = first_fragment; i < end_fragment; ++i)
+            result.text_fragments[i].bounds.x += offset;
+        result.lines.push_back({{origin_x + offset, y, line_width, std::max(1.0, height)},
+            first_fragment, end_fragment - first_fragment});
         y += std::max(1.0, height);
         cursor_x = origin_x;
         height = 0.0;
@@ -346,7 +356,9 @@ double layout_node(const html::Node& node, double x, double y, double available_
     double content_height = 0.0;
 
     if (!is_block(node, style)) {
-        LineBuilder inline_line(result, content_x, content_y, content_width);
+        const auto align = style.find("text-align");
+        LineBuilder inline_line(result, content_x, content_y, content_width,
+            align == style.end() ? "left" : align->second);
         for (const auto& child : node.children) append_inline(*child, style, styles, inline_line);
         inline_line.flush();
         content_height = inline_line.y - content_y;
@@ -354,7 +366,9 @@ double layout_node(const html::Node& node, double x, double y, double available_
         double block_y = content_y;
         double previous_bottom_margin = 0.0;
         bool previous_was_block = false;
-        LineBuilder line(result, content_x, block_y, content_width);
+        const auto align = style.find("text-align");
+        LineBuilder line(result, content_x, block_y, content_width,
+            align == style.end() ? "left" : align->second);
         for (const auto& child : node.children) {
             if (child->type == html::NodeType::Element && !hidden_element(*child) &&
                 is_block(*child, style_for(*child, styles))) {
