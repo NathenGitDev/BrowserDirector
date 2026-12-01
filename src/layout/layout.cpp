@@ -338,7 +338,6 @@ struct LineBuilder {
             }
             run += glyph;
         }
-        }
         emit();
         pending_space = false;
     }
