@@ -119,6 +119,23 @@ int main(){
  const auto second_fragment=inline_result.text_fragments[inline_result.lines.front().first_fragment+1];
  assert(first_fragment.text=="one"&&second_fragment.text=="two");
  assert(second_fragment.bounds.x==first_fragment.bounds.x+first_fragment.bounds.width);
+ auto align_doc=parser.parse("<div style='width: 100px; text-align: center'>abc</div><div style='width: 100px; text-align: right'>xy</div>");
+ const auto align_styles=styles.compute(*align_doc,{});
+ const auto align_result=layout_engine.layout(*align_doc,align_styles,200.0);
+ const Node* centered_text=nullptr;
+ const Node* right_text=nullptr;
+ for(const auto& item:align_styles) if(item.node->name=="div") {
+  if(!centered_text) centered_text=item.node;
+  else right_text=item.node;
+ }
+ double centered_x=-1.0,right_x=-1.0;
+ for(const auto& fragment:align_result.text_fragments) {
+  if(fragment.text=="abc")centered_x=fragment.bounds.x;
+  if(fragment.text=="xy")right_x=fragment.bounds.x;
+ }
+ assert(centered_text&&right_text);
+ assert(centered_x==38.0);
+ assert(right_x==184.0);
 
 
  std::cout<<"BrowserDirector tests passed\n";
