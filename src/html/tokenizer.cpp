@@ -19,6 +19,15 @@ std::string read_name(std::string_view s, std::size_t& p) {
            s[p] == '-' || s[p] == '_' || s[p] == ':')) ++p;
     return lower(std::string(s.substr(begin, p - begin)));
 }
+bool ascii_equal_ci(std::string_view left, std::string_view right) {
+    if (left.size() != right.size()) return false;
+    for (std::size_t i = 0; i < left.size(); ++i) {
+        const auto a = static_cast<unsigned char>(left[i]);
+        const auto b = static_cast<unsigned char>(right[i]);
+        if (std::tolower(a) != std::tolower(b)) return false;
+    }
+    return true;
+}
 }
 std::string Token::attribute(std::string_view key) const {
     const auto wanted = lower(std::string(key));
@@ -29,6 +38,30 @@ Tokenizer::Tokenizer(std::string_view input) : input_(input) {}
 Token Tokenizer::next() {
     if (position_ >= input_.size()) return {};
     return input_[position_] == '<' ? markup() : text();
+}
+std::string Tokenizer::raw_text_until_end_tag(std::string_view tag) {
+    const std::string prefix = "</" + std::string(tag);
+    std::size_t search = position_;
+    while (search < input_.size()) {
+        const auto candidate = input_.find('<', search);
+        if (candidate == std::string_view::npos) break;
+        const auto remaining = input_.substr(candidate);
+        if (remaining.size() >= prefix.size() &&
+            ascii_equal_ci(remaining.substr(0, prefix.size()), prefix)) {
+            const auto after_name = candidate + prefix.size();
+            if (after_name == input_.size() || input_[after_name] == '>' ||
+                input_[after_name] == '/' ||
+                std::isspace(static_cast<unsigned char>(input_[after_name]))) {
+                const std::string content(input_.substr(position_, candidate - position_));
+                position_ = candidate;
+                return content;
+            }
+        }
+        search = candidate + 1;
+    }
+    const std::string content(input_.substr(position_));
+    position_ = input_.size();
+    return content;
 }
 Token Tokenizer::text() {
     const auto end = input_.find('<', position_);
