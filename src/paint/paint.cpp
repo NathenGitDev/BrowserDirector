@@ -124,8 +124,22 @@ DisplayList PaintEngine::build(const layout::LayoutResult& layout,
             const double parsed = std::strtod(font->second.c_str(), &end);
             if (end != font->second.c_str() && parsed >= 0.0) size = parsed;
         }
+        std::string family = property(style, "font-family", "sans-serif");
+        const auto comma = family.find(',');
+        if (comma != std::string::npos) family.resize(comma);
+        if (family.size() >= 2 && family.front() == '"' && family.back() == '"')
+            family = family.substr(1, family.size() - 2);
+        const std::string weight_value = property(style, "font-weight", "400");
+        int weight = (weight_value == "bold" || weight_value == "bolder") ? 700 : 400;
+        if (weight_value != "bold" && weight_value != "bolder") {
+            char* end = nullptr;
+            const long parsed = std::strtol(weight_value.c_str(), &end, 10);
+            if (end != weight_value.c_str())
+                weight = static_cast<int>(std::clamp(parsed, 100L, 900L));
+        }
+        const bool italic = property(style, "font-style", "normal") == "italic";
         result.commands.push_back({CommandType::DrawText, fragment.bounds, color,
-                                   fragment.text, size});
+                                   fragment.text, size, family, weight, italic});
     }
     return result;
 }
@@ -136,7 +150,8 @@ void render(const DisplayList& display_list, Painter& painter) {
             painter.fill_rect(command.bounds, command.color);
         else
             painter.draw_text(command.bounds, command.text, command.color,
-                              command.font_size);
+                              command.font_size, command.font_family,
+                              command.font_weight, command.italic);
     }
 }
 
