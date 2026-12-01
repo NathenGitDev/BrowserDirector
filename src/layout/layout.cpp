@@ -59,6 +59,25 @@ std::vector<std::string> words(const std::string& value) {
     return result;
 }
 
+std::vector<std::string> utf8_glyphs(const std::string& value) {
+    std::vector<std::string> result;
+    for (std::size_t i = 0; i < value.size();) {
+        const auto lead = static_cast<unsigned char>(value[i]);
+        std::size_t count = 1;
+        if (lead >= 0xC2 && lead <= 0xDF) count = 2;
+        else if (lead >= 0xE0 && lead <= 0xEF) count = 3;
+        else if (lead >= 0xF0 && lead <= 0xF4) count = 4;
+        if (i + count > value.size()) count = 1;
+        for (std::size_t j = 1; j < count; ++j) {
+            const auto continuation = static_cast<unsigned char>(value[i + j]);
+            if ((continuation & 0xC0) != 0x80) { count = 1; break; }
+        }
+        result.push_back(value.substr(i, count));
+        i += count;
+    }
+    return result;
+}
+
 Edges edge_values(const css::ComputedStyle& style, const std::string& property, double reference) {
     Edges result;
     const auto found = style.find(property);
@@ -241,7 +260,8 @@ struct LineBuilder {
         if (word.empty()) return;
         const double size = font_size(style);
         const double glyph_width = size * 0.5;
-        const double word_width = static_cast<double>(word.size()) * glyph_width;
+        const auto glyphs = utf8_glyphs(word);
+        const double word_width = static_cast<double>(glyphs.size()) * glyph_width;
         const double gap_width = size * 0.25;
         if (allow_wrap && has_content && pending_space &&
             cursor_x + gap_width + word_width > origin_x + max_width)
@@ -256,21 +276,24 @@ struct LineBuilder {
             cursor_x += word_width;
         } else {
             std::string piece;
-            for (char ch : word) {
+            std::size_t piece_glyph_count = 0;
+            for (const auto& glyph : glyphs) {
                 if (!piece.empty() && cursor_x + glyph_width > origin_x + max_width) {
-                    const double piece_width = static_cast<double>(piece.size()) * glyph_width;
+                    const double piece_width = static_cast<double>(piece_glyph_count) * glyph_width;
                     result.text_fragments.push_back({&text_node, piece,
                         {cursor_x - piece_width, y, piece_width, line_height(style, size)}});
                     flush();
                     piece.clear();
+                    piece_glyph_count = 0;
                 }
-                piece += ch;
+                piece += glyph;
+                ++piece_glyph_count;
                 cursor_x += glyph_width;
                 height = std::max(height, line_height(style, size));
                 has_content = true;
             }
             if (!piece.empty()) {
-                const double piece_width = static_cast<double>(piece.size()) * glyph_width;
+                const double piece_width = static_cast<double>(piece_glyph_count) * glyph_width;
                 result.text_fragments.push_back({&text_node, piece,
                     {cursor_x - piece_width, y, piece_width, line_height(style, size)}});
             }
@@ -287,26 +310,25 @@ struct LineBuilder {
         std::string run;
         auto emit = [&]() {
             if (run.empty()) return;
-            const double width = static_cast<double>(run.size()) * glyph_width;
+            const double width = static_cast<double>(utf8_glyphs(run).size()) * glyph_width;
             result.text_fragments.push_back({&node, run, {cursor_x, y, width, glyph_height}});
             cursor_x += width;
             height = std::max(height, glyph_height);
             has_content = true;
             run.clear();
         };
-        for (std::size_t i = 0; i < text.size(); ++i) {
-            const char ch = text[i];
-            if (ch == '\r') continue;
-            if (ch == '\n') {
+        for (const auto& codepoint : utf8_glyphs(text)) {
+            if (codepoint == "\r") continue;
+            if (codepoint == "\n") {
                 emit();
                 pending_space = false;
                 flush(true);
                 continue;
             }
-            const std::string glyph = ch == '\t' ? "    " : std::string(1, ch);
-            const double glyphs_width = static_cast<double>(glyph.size()) * glyph_width;
+            const std::string glyph = codepoint == "\t" ? "    " : codepoint;
+            const double glyphs_width = static_cast<double>(utf8_glyphs(glyph).size()) * glyph_width;
             if (allow_wrap && !run.empty() &&
-                cursor_x + static_cast<double>(run.size()) * glyph_width + glyphs_width >
+                cursor_x + static_cast<double>(utf8_glyphs(run).size()) * glyph_width + glyphs_width >
                     origin_x + max_width) {
                 emit();
                 flush();
@@ -315,6 +337,7 @@ struct LineBuilder {
                 flush();
             }
             run += glyph;
+        }
         }
         emit();
         pending_space = false;
