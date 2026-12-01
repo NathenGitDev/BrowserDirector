@@ -231,7 +231,7 @@ std::string font_family(const css::ComputedStyle& style) {
     auto value = trim(found->second);
     const auto comma = value.find(',');
     if (comma != std::string::npos) value.resize(comma);
-    if (value.size() >= 2 && value.front() == '"' && value.back() == '"')
+    if (value.size() >= 2 && (value.front() == '"' && value.back() == '"' ) || (value.front() == 39 && value.back() == 39))
         value = value.substr(1, value.size() - 2);
     return value.empty() ? "sans-serif" : value;
 }
@@ -249,12 +249,14 @@ bool font_italic(const css::ComputedStyle& style) {
 }
 
 double shaped_width(const std::string& text, const css::ComputedStyle& style, double size) {
+    if (size <= 0.0) return 0.0;
     return font::TextShaper::shape(text, size, font_family(style),
                                    font_weight(style), font_italic(style)).advance;
 }
 
 double line_height(const css::ComputedStyle& style, double size) {
     const auto found = style.find("line-height");
+    if (size <= 0.0) return 0.0;
     if (found == style.end() || trim(found->second) == "normal")
         return font::TextShaper::shape("Hg", size, font_family(style),
             font_weight(style), font_italic(style)).line_height;
@@ -268,7 +270,8 @@ double line_height(const css::ComputedStyle& style, double size) {
         const double multiplier = number(value, std::numeric_limits<double>::quiet_NaN());
         if (std::isfinite(multiplier)) resolved = multiplier * size;
     }
-    return std::isfinite(resolved) && resolved >= 0.0 ? resolved : size * 1.2;
+    return std::isfinite(resolved) && resolved >= 0.0 ? resolved :
+        font::TextShaper::shape("Hg", size, font_family(style), font_weight(style), font_italic(style)).line_height;
 }
 
 struct LineBuilder {
