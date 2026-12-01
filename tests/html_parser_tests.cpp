@@ -52,11 +52,13 @@ int main(){
  const Node* center_node=sizing_doc->first_element("div");
  const Node* border_node=nullptr;
  const Node* percent_node=nullptr;
- const Node* minmax_node=nullptr;\n const Node* sides_node=nullptr;
+ const Node* minmax_node=nullptr;
+ const Node* sides_node=nullptr;
  for(const auto& child:sizing_doc->children) for(const auto& nested:child->children) {
   if(nested->attribute("id")=="border")border_node=nested.get();
   if(nested->attribute("id")=="percent")percent_node=nested.get();
-  if(nested->attribute("id")=="minmax")minmax_node=nested.get();\n  if(nested->attribute("id")=="sides")sides_node=nested.get();
+  if(nested->attribute("id")=="minmax")minmax_node=nested.get();
+  if(nested->attribute("id")=="sides")sides_node=nested.get();
  }
  const Node* centered_node=nullptr;
  for(const auto& child:sizing_doc->children) for(const auto& nested:child->children)
