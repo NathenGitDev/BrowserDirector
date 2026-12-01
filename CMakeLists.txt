@@ -7,7 +7,8 @@ find_package(CURL QUIET)
 add_library(browserdirector_engine
  src/engine.cpp src/url.cpp
  src/html/tokenizer.cpp src/html/dom.cpp src/html/parser.cpp
- src/css/tokenizer.cpp src/css/parser.cpp src/css/selector.cpp src/css/cascade.cpp\n src/layout/layout.cpp
+ src/css/tokenizer.cpp src/css/parser.cpp src/css/selector.cpp src/css/cascade.cpp
+ src/layout/layout.cpp
  src/network/http.cpp src/resource_loader.cpp)
 target_include_directories(browserdirector_engine PUBLIC include)
 target_compile_features(browserdirector_engine PUBLIC cxx_std_20)
