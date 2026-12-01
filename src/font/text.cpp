@@ -4,6 +4,9 @@
 #include FT_FREETYPE_H
 #include <hb.h>
 #include <hb-ft.h>
+#ifndef _WIN32
+#include <fontconfig/fontconfig.h>
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -60,6 +63,32 @@ std::vector<std::filesystem::path> font_candidates(const std::string& family,
 }
 
 std::filesystem::path resolve_font(const std::string& family, int weight, bool italic) {
+#ifndef _WIN32
+    if (FcInit()) {
+        FcPattern* pattern = FcPatternCreate();
+        if (pattern) {
+            FcPatternAddString(pattern, FC_FAMILY,
+                reinterpret_cast<const FcChar8*>(family.c_str()));
+            const int fc_weight = weight >= 700 ? FC_WEIGHT_BOLD :
+                (weight <= 300 ? FC_WEIGHT_LIGHT : FC_WEIGHT_REGULAR);
+            FcPatternAddInteger(pattern, FC_WEIGHT, fc_weight);
+            FcPatternAddInteger(pattern, FC_SLANT, italic ? FC_SLANT_ITALIC : FC_SLANT_ROMAN);
+            FcConfigSubstitute(nullptr, pattern, FcMatchPattern);
+            FcDefaultSubstitute(pattern);
+            FcResult match_result{};
+            FcPattern* match = FcFontMatch(nullptr, pattern, &match_result);
+            FcPatternDestroy(pattern);
+            if (match) {
+                FcChar8* file = nullptr;
+                std::filesystem::path selected;
+                if (FcPatternGetString(match, FC_FILE, 0, &file) == FcResultMatch && file)
+                    selected = reinterpret_cast<const char*>(file);
+                FcPatternDestroy(match);
+                if (!selected.empty()) return selected;
+            }
+        }
+    }
+#endif
     for (const auto& path : font_candidates(family, weight, italic)) {
         std::error_code error;
         if (std::filesystem::is_regular_file(path, error)) return path;
