@@ -292,6 +292,8 @@ struct LineBuilder {
         const double size = font_size(style);
         const double glyph_width = size * 0.5;
         const auto glyphs = utf8_glyphs(word);
+        std::string normalized_word;
+        for (const auto& glyph : glyphs) normalized_word += glyph;
         const double word_width = static_cast<double>(glyphs.size()) * glyph_width;
         const double gap_width = size * 0.25;
         if (allow_wrap && has_content && pending_space &&
@@ -302,7 +304,7 @@ struct LineBuilder {
 
         const double usable_width = std::max(glyph_width, origin_x + max_width - cursor_x);
         if (word_width <= usable_width || !allow_wrap) {
-            result.text_fragments.push_back({&text_node, word,
+            result.text_fragments.push_back({&text_node, normalized_word,
                 {cursor_x, y, word_width, line_height(style, size)}});
             cursor_x += word_width;
         } else {
