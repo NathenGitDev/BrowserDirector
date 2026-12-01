@@ -321,13 +321,15 @@ double layout_node(const html::Node& node, double x, double y, double available_
         : std::max(0.0, length(width_it->second, available_width));
     if (!auto_width && border_box_sizing)
         content_width = std::max(0.0, content_width - horizontal_box_extras);
+    const double unconstrained_width = content_width;
     content_width = constrained_size(content_width, style, "min-width", "max-width",
         available_width, horizontal_box_extras, border_box_sizing);
     content_width = std::max(0.0, content_width);
 
     const bool auto_left = margin_is_auto(style, "left");
     const bool auto_right = margin_is_auto(style, "right");
-    if (!auto_width && (auto_left || auto_right)) {
+    const bool width_was_constrained = std::abs(content_width - unconstrained_width) > 0.0001;
+    if ((!auto_width || width_was_constrained) && (auto_left || auto_right)) {
         const double remaining = available_width - content_width - horizontal_box_extras -
             (auto_left ? 0.0 : margin.left) - (auto_right ? 0.0 : margin.right);
         if (auto_left && auto_right) {
