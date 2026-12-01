@@ -40,6 +40,7 @@ size_t write_body(char* data, size_t size, size_t count, void* opaque) {
 }
 size_t write_header(char* data, size_t size, size_t count, void* opaque) {
     auto& response = *static_cast<HttpResponse*>(opaque);
+    if (size && count > static_cast<std::size_t>(-1) / size) return 0;
     const auto bytes = size * count;
     std::string line(data, bytes);
     if (line.rfind("HTTP/", 0) == 0) {
@@ -74,6 +75,9 @@ HttpResponse HttpClient::get(const HttpRequest& request) const {
     response.error = "This build has no libcurl support. Install libcurl development files and reconfigure CMake.";
     return response;
 #else
+    // Keep one easy handle per request. Do not pool or reset handles across
+    // navigations: this avoids carrying authentication or TLS trust state
+    // between unrelated origins as future request features are added.
     CURL* handle = curl_easy_init();
     if (!handle) {
         response.error = "Could not initialize the HTTP transport.";
@@ -94,6 +98,9 @@ HttpResponse HttpClient::get(const HttpRequest& request) const {
     curl_easy_setopt(handle, CURLOPT_HEADERFUNCTION, write_header);
     curl_easy_setopt(handle, CURLOPT_HEADERDATA, &response);
     curl_easy_setopt(handle, CURLOPT_NOSIGNAL, 1L);
+    // BrowserDirector only fetches web documents and stylesheets. Keep both
+    // initial transfers and redirects on HTTP(S); never enable file, FTP,
+    // SMB, Gopher, or other libcurl protocols.
 #if LIBCURL_VERSION_NUM >= 0x075500
     curl_easy_setopt(handle, CURLOPT_PROTOCOLS_STR, "http,https");
     curl_easy_setopt(handle, CURLOPT_REDIR_PROTOCOLS_STR, "http,https");
