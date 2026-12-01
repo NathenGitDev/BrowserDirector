@@ -141,13 +141,13 @@ struct LineBuilder {
     double cursor_x;
     double height{0.0};
     std::size_t first_fragment;
-    bool has_content{false};
+    bool has_content{false};\n    bool pending_space{false};
 
     LineBuilder(LayoutResult& output, double x, double top, double width)
         : result(output), origin_x(x), y(top), max_width(std::max(1.0, width)),
           cursor_x(x), first_fragment(output.text_fragments.size()) {}
 
-    void reset(double top) {\n        y = top;\n        cursor_x = origin_x;\n        height = 0.0;\n        first_fragment = result.text_fragments.size();\n        has_content = false;\n    }\n\n    void flush(bool force = false) {
+    void reset(double top) {\n        y = top;\n        cursor_x = origin_x;\n        height = 0.0;\n        first_fragment = result.text_fragments.size();\n        has_content = false;\n        pending_space = false;\n    }\n\n    void flush(bool force = false) {
         if (!has_content && !force) return;
         result.lines.push_back({{origin_x, y, cursor_x - origin_x, std::max(1.0, height)},
             first_fragment, result.text_fragments.size() - first_fragment});
