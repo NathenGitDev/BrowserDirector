@@ -1,4 +1,5 @@
 #include "browserdirector/html/parser.hpp"
+#include "browserdirector/html/entities.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -72,6 +73,8 @@ std::unique_ptr<Node> Parser::parse(std::string_view source) const {
         ++count;
         if (!token.self_closing && raw_text_element(inserted->name)) {
             auto raw = tokenizer.raw_text_until_end_tag(inserted->name);
+            if (inserted->name == "textarea" || inserted->name == "title")
+                raw = decode_character_references(raw);
             if (!raw.empty() && count < options_.maximum_nodes) {
                 auto text = std::make_unique<Node>();
                 text->type = NodeType::Text;
