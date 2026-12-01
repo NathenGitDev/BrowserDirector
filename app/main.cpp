@@ -15,6 +15,17 @@ int load_remote(const std::string& address) {
  std::cout<<"\nStylesheets applied: "<<page.stylesheet_count<<"\n";
  std::size_t shown=0;
  for(const auto& element:page.styled_elements){if(element.properties.empty()||shown>=12)continue;++shown;std::cout<<"  "<<element.tag;if(!element.id.empty())std::cout<<"#"<<element.id;if(!element.classes.empty())std::cout<<"."<<element.classes;std::cout<<" {";for(const auto& [name,value]:element.properties)std::cout<<" "<<name<<": "<<value<<";";std::cout<<" }\n";}
+ std::cout<<"\nLayout (1024px viewport; estimated text metrics): "<<page.document_height<<"px document height\n";
+ std::size_t layout_shown=0;
+ for(const auto& box:page.layout_boxes){
+  if(layout_shown++>=12)break;
+  std::cout<<"  "<<box.tag;
+  if(!box.id.empty())std::cout<<"#"<<box.id;
+  if(!box.classes.empty())std::cout<<"."<<box.classes;
+  std::cout<<" content=("<<box.content.x<<","<<box.content.y<<") "
+           <<box.content.width<<"x"<<box.content.height
+           <<" border-box="<<box.border_box.width<<"x"<<box.border_box.height<<"\n";
+ }
  if(!page.links.empty()){std::cout<<"\nLinks:\n";for(const auto& link:page.links)std::cout<<" - "<<link.text<<" -> "<<link.url<<'\n';}
  return page.loaded()?0:1;
 }
