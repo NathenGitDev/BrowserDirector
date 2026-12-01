@@ -75,6 +75,21 @@ int main(){
  }
  assert(checked_center&&checked_border&&checked_percent&&checked_minmax&&checked_sides&&checked_responsive);
  assert(!layout_engine.layout(*sizing_doc,sizing_styles,-20.0).boxes.empty());
+ auto margin_doc=parser.parse("<div style='margin: 0'><p style='margin-top: 10px; margin-bottom: 20px; height: 10px'>first</p><p style='margin-top: 15px; height: 10px'>second</p></div>");
+ const auto margin_styles=styles.compute(*margin_doc,{});
+ const auto margin_result=layout_engine.layout(*margin_doc,margin_styles,300.0);
+ const Node* first_paragraph=nullptr;
+ const Node* second_paragraph=nullptr;
+ for(const auto& child:margin_doc->children) for(const auto& nested:child->children) {
+  if(nested->name=="p"&&!first_paragraph)first_paragraph=nested.get();
+  else if(nested->name=="p")second_paragraph=nested.get();
+ }
+ bool checked_margin_collapse=false;
+ for(const auto& box:margin_result.boxes) {
+  if(box.node==second_paragraph){checked_margin_collapse=true;assert(box.border_box.y==40.0);}
+ }
+ assert(first_paragraph&&checked_margin_collapse);
+ assert(margin_result.document_height==50.0);
  assert(!layout_result.lines.empty()&&!layout_result.text_fragments.empty());
  bool saw_hello=false,saw_world=false;
  for(const auto& fragment:layout_result.text_fragments){saw_hello|=fragment.text=="Hello";saw_world|=fragment.text=="world";}
