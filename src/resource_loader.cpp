@@ -2,6 +2,7 @@
 #include "browserdirector/css/parser.hpp"
 #include "browserdirector/css/style.hpp"
 #include "browserdirector/html/parser.hpp"
+#include "browserdirector/layout/layout.hpp"
 #include "browserdirector/url.hpp"
 #include <algorithm>
 #include <cctype>
@@ -29,7 +30,8 @@ LoadedPage ResourceLoader::load(const std::string& address) const {
  std::size_t fetched=0;
  for(const auto& href:external_sheets){if(fetched++>=16)break;const auto target=resolve_url(base,href);if(!target.valid()||!target.is_http())continue;auto css_request=request;css_request.url=target;css_request.maximum_body_bytes=std::min<std::size_t>(css_request.maximum_body_bytes,1024U*1024U);const auto css_response=client.get(css_request);if(css_response.error.empty()&&!css_response.body.empty())sheets.push_back(css_parser.parse(css_response.body));}
  page.stylesheet_count=sheets.size();
- const css::StyleEngine style_engine;for(const auto& styled:style_engine.compute(*document,sheets)){if(!styled.node||styled.node->type!=html::NodeType::Element)continue;page.styled_elements.push_back({styled.node->name,styled.node->attribute("id"),styled.node->attribute("class"),styled.properties});}
+ const css::StyleEngine style_engine;const auto computed=style_engine.compute(*document,sheets);for(const auto& styled:computed){if(!styled.node||styled.node->type!=html::NodeType::Element)continue;page.styled_elements.push_back({styled.node->name,styled.node->attribute("id"),styled.node->attribute("class"),styled.properties});}
+ const layout::LayoutEngine layout_engine;const auto layout_result=layout_engine.layout(*document,computed,1024.0);page.document_height=layout_result.document_height;for(const auto& box:layout_result.boxes){if(!box.node)continue;page.layout_boxes.push_back({box.node->name,box.node->attribute("id"),box.node->attribute("class"),box.content,box.border_box});}
  return page;
 }
 } // namespace browserdirector
