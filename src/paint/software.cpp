@@ -70,7 +70,7 @@ Glyph glyph_for(unsigned char ch) {
     case '=': return {0,31,0,31,0,0,0};
     case '/': return {1,2,2,4,8,8,16};
     case '\\': return {16,8,8,4,2,2,1};
-    case '\\'': return {4,4,8,0,0,0,0};
+    case '\'': return {4,4,8,0,0,0,0};
     case '"': return {10,10,20,0,0,0,0};
     case '(': return {2,4,8,8,8,4,2};
     case ')': return {8,4,2,2,2,4,8};
