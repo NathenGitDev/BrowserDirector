@@ -127,7 +127,7 @@ DisplayList PaintEngine::build(const layout::LayoutResult& layout,
         std::string family = property(style, "font-family", "sans-serif");
         const auto comma = family.find(',');
         if (comma != std::string::npos) family.resize(comma);
-        if (family.size() >= 2 && (family.front() == '"' && family.back() == '"' ) || (family.front() == 39 && family.back() == 39))
+        if (family.size() >= 2 && ((family.front() == '"' && family.back() == '"' ) || (family.front() == 39 && family.back() == 39)))
             family = family.substr(1, family.size() - 2);
         const std::string weight_value = property(style, "font-weight", "400");
         int weight = (weight_value == "bold" || weight_value == "bolder") ? 700 : 400;
@@ -137,7 +137,8 @@ DisplayList PaintEngine::build(const layout::LayoutResult& layout,
             if (end != weight_value.c_str())
                 weight = static_cast<int>(std::clamp(parsed, 100L, 900L));
         }
-        const bool italic = property(style, "font-style", "normal") == "italic";
+        const bool italic = (property(style, "font-style", "normal") == "italic" ||
+            property(style, "font-style", "normal") == "oblique");
         result.commands.push_back({CommandType::DrawText, fragment.bounds, color,
                                    fragment.text, size, family, weight, italic});
     }
