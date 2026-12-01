@@ -179,6 +179,31 @@ int main(){
  for(const auto& fragment:prewrap_result.text_fragments)prewrap_text+=fragment.text;
  assert(prewrap_text=="ab cd");
  assert(prewrap_result.lines.size()>=2);
+ auto line_height_doc=parser.parse("<div style='line-height: 8px'>short</div><div style='line-height: 150%'>scaled</div><div style='line-height: 1.5'>unitless</div>");
+ const auto line_height_styles=styles.compute(*line_height_doc,{});
+ const auto line_height_result=layout_engine.layout(*line_height_doc,line_height_styles,200.0);
+ bool checked_pixel_line_height=false,checked_percent_line_height=false,checked_unitless_line_height=false;
+ for(const auto& fragment:line_height_result.text_fragments) {
+  if(fragment.text=="short"){checked_pixel_line_height=true;assert(fragment.bounds.height==8.0);}
+  if(fragment.text=="scaled"){checked_percent_line_height=true;assert(fragment.bounds.height==24.0);}
+  if(fragment.text=="unitless"){checked_unitless_line_height=true;assert(fragment.bounds.height==24.0);}
+ }
+ assert(checked_pixel_line_height&&checked_percent_line_height&&checked_unitless_line_height);
+ std::string malformed_utf8_html="<div>";
+ malformed_utf8_html.push_back(static_cast<char>(0xF0));
+ malformed_utf8_html.push_back('(');
+ malformed_utf8_html.push_back(static_cast<char>(0x8C));
+ malformed_utf8_html+="(</div>";
+ auto malformed_utf8_doc=parser.parse(malformed_utf8_html);
+ const auto malformed_utf8_styles=styles.compute(*malformed_utf8_doc,{});
+ const auto malformed_utf8_result=layout_engine.layout(*malformed_utf8_doc,malformed_utf8_styles,100.0);
+ assert(malformed_utf8_result.text_fragments.size()==1);
+ assert(malformed_utf8_result.text_fragments[0].text=="\xEF\xBF\xBD(\xEF\xBF\xBD(");
+ auto zero_width_doc=parser.parse("<div style='width: 0px'>x</div>");
+ const auto zero_width_styles=styles.compute(*zero_width_doc,{});
+ const auto zero_width_result=layout_engine.layout(*zero_width_doc,zero_width_styles,100.0);
+ assert(!zero_width_result.boxes.empty());
+ assert(zero_width_result.boxes.back().content.width==0.0);
  auto negative_margin_doc=parser.parse("<div style='margin: 0'><p style='margin-top: 0; margin-bottom: 20px; height: 10px'>first</p><p style='margin-top: -5px; margin-bottom: 0; height: 10px'>second</p></div>");
  const auto negative_margin_styles=styles.compute(*negative_margin_doc,{});
  const auto negative_margin_result=layout_engine.layout(*negative_margin_doc,negative_margin_styles,200.0);
