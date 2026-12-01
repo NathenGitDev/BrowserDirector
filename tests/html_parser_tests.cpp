@@ -6,6 +6,7 @@
 #include "browserdirector/css/selector.hpp"
 #include "browserdirector/css/style.hpp"
 #include "browserdirector/css/tokenizer.hpp"
+#include "browserdirector/layout/layout.hpp"
 #include <cassert>
 #include <iostream>
 int main(){
@@ -26,6 +27,23 @@ int main(){
  assert(css::selector_specificity("#main.panel").ids==1);
  css::StyleEngine styles;auto computed=styles.compute(*doc,{sheet});bool found=false,important_found=false;
  for(const auto& item:computed){if(item.node==p){found=true;assert(item.properties.at("color")=="red");assert(item.properties.at("font-weight")=="bold");}if(item.node==bold){important_found=true;assert(item.properties.at("color")=="blue");}}
+ 
  assert(found&&important_found);
+ css::Parser layout_css_parser;
+ auto layout_sheet=layout_css_parser.parse("div { width: 200px; margin: 5px; padding: 10px; border: 2px solid black; }");
+ const auto layout_styles=styles.compute(*doc,{layout_sheet});
+ layout::LayoutEngine layout_engine;
+ const auto layout_result=layout_engine.layout(*doc,layout_styles,1024.0);
+ assert(layout_result.viewport_width==1024.0&&!layout_result.boxes.empty());
+ bool measured_div=false;
+ for(const auto& box:layout_result.boxes) if(box.node==div) {
+  measured_div=true;
+  assert(box.content.width==200.0);
+  assert(box.border_box.width==224.0);
+  assert(box.margin.left==5.0);
+  assert(box.padding.left==10.0);
+  assert(box.border.left==2.0);
+ }
+ assert(measured_div&&layout_result.document_height>0.0);
  std::cout<<"BrowserDirector tests passed\n";
 }
