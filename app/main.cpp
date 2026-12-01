@@ -33,6 +33,7 @@ void collect_local_stylesheets(
         const bool remote = href.rfind("http://", 0) == 0 ||
             href.rfind("https://", 0) == 0 || href.rfind("//", 0) == 0;
         if (stylesheet && !href.empty() && !remote && external_count < 16) {
+            ++external_count;
             const auto suffix = href.find_first_of("?#");
             if (suffix != std::string::npos) href.resize(suffix);
             const std::filesystem::path relative_path(href);
@@ -52,7 +53,6 @@ void collect_local_stylesheets(
                                 const std::string source((std::istreambuf_iterator<char>(css_file)),
                                     std::istreambuf_iterator<char>());
                                 sheets.push_back(parser.parse(source));
-                                ++external_count;
                             }
                         }
                     }
