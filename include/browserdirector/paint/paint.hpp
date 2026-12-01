@@ -23,6 +23,9 @@ struct PaintCommand {
     Color color;
     std::string text;
     double font_size{16.0};
+    std::string font_family{"sans-serif"};
+    int font_weight{400};
+    bool italic{false};
 };
 
 struct DisplayList {
@@ -50,7 +53,8 @@ public:
     virtual ~Painter() = default;
     virtual void fill_rect(const layout::Rect& rect, Color color) = 0;
     virtual void draw_text(const layout::Rect& rect, const std::string& text,
-                           Color color, double font_size) = 0;
+                           Color color, double font_size, const std::string& font_family,
+                           int font_weight, bool italic) = 0;
 };
 
 void render(const DisplayList& display_list, Painter& painter);
