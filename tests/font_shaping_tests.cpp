@@ -10,6 +10,8 @@ int main() {
     const auto ligature = TextShaper::shape("ffi", 18.0, "sans-serif");
     const auto pair = TextShaper::shape("AV", 24.0, "sans-serif");
     const auto a = TextShaper::shape("A", 24.0, "sans-serif");
+    const auto mono_i = TextShaper::shape("iii", 18.0, "monospace");
+    const auto mono_w = TextShaper::shape("WWW", 18.0, "monospace");
     const auto v = TextShaper::shape("V", 24.0, "sans-serif");
     const auto combining = TextShaper::shape("e\xCC\x81", 18.0, "sans-serif");
     const auto arabic = TextShaper::shape("\xD9\x85\xD8\xB1\xD8\xAD\xD8\xA8\xD8\xA7", 18.0, "sans-serif");
@@ -22,6 +24,7 @@ int main() {
     assert(std::isfinite(combining.advance) && combining.advance > 0.0);
     assert(!arabic.glyphs.empty() && arabic.advance > 0.0);
     assert(plain.font_file == ligature.font_file);
+    assert(std::abs(mono_i.advance - mono_w.advance) < 0.05);
 
     std::cout << "BrowserDirector HarfBuzz/FreeType shaping tests passed\n";
 }
