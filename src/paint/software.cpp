@@ -119,6 +119,7 @@ SoftwareSurface::SoftwareSurface(std::size_t width, std::size_t height, Color ba
 
 std::size_t SoftwareSurface::width() const noexcept { return width_; }
 std::size_t SoftwareSurface::height() const noexcept { return height_; }
+const std::vector<Color>& SoftwareSurface::pixels() const noexcept { return pixels_; }
 
 Color SoftwareSurface::pixel_at(std::size_t x, std::size_t y) const {
     if (x >= width_ || y >= height_) throw std::out_of_range("Raster pixel is outside the surface");
@@ -157,9 +158,27 @@ void SoftwareSurface::fill_rect(const layout::Rect& rect, Color color) {
     const int top = static_cast<int>(std::clamp(top_value, 0.0, static_cast<double>(height_)));
     const int right = static_cast<int>(std::clamp(right_value, 0.0, static_cast<double>(width_)));
     const int bottom = static_cast<int>(std::clamp(bottom_value, 0.0, static_cast<double>(height_)));
-    for (int y = top; y < bottom; ++y)
-        for (int x = left; x < right; ++x)
-            blend_pixel(x, y, color);
+    if (color.alpha == 255) {
+        const auto row_width = static_cast<std::size_t>(right - left);
+        for (int y = top; y < bottom; ++y) {
+            auto begin = pixels_.begin() + static_cast<std::ptrdiff_t>(
+                static_cast<std::size_t>(y) * width_ + static_cast<std::size_t>(left));
+            std::fill_n(begin, row_width, color);
+        }
+        return;
+    }
+    for (int y = top; y < bottom; ++y) {
+        auto index = static_cast<std::size_t>(y) * width_ + static_cast<std::size_t>(left);
+        for (int x = left; x < right; ++x, ++index) {
+            auto& destination = pixels_[index];
+            const unsigned alpha = color.alpha;
+            const unsigned inverse = 255U - alpha;
+            destination.red = static_cast<unsigned char>((color.red * alpha + destination.red * inverse + 127U) / 255U);
+            destination.green = static_cast<unsigned char>((color.green * alpha + destination.green * inverse + 127U) / 255U);
+            destination.blue = static_cast<unsigned char>((color.blue * alpha + destination.blue * inverse + 127U) / 255U);
+            destination.alpha = 255;
+        }
+    }
 }
 
 void SoftwareSurface::draw_text(const layout::Rect& rect, const std::string& text,
