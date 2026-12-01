@@ -54,7 +54,7 @@ std::vector<std::filesystem::path> font_candidates(const std::string& family,
     if (f == "serif" || f.find("Times") != std::string::npos)
         paths.emplace_back("/usr/share/fonts/truetype/dejavu/DejaVuSerif" + style + ".ttf");
     paths.emplace_back("/usr/share/fonts/truetype/dejavu/DejaVuSans" + style + ".ttf");
-    paths.emplace_back("/usr/share/fonts/truetype/liberation2/LiberationSans" +
+    paths.emplace_back(std::string("/usr/share/fonts/truetype/liberation2/LiberationSans") +
                        (bold ? (italic ? "-BoldItalic.ttf" : "-Bold.ttf")
                              : (italic ? "-Italic.ttf" : "-Regular.ttf")));
     paths.emplace_back("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf");
