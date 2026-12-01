@@ -1,10 +1,10 @@
 #include "browserdirector/layout/layout.hpp"
 
-#include <algorithm>
+#include <algorithm>\n#include <array>
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
-#include <string>
+#include <string>\n#include <limits>
 #include <unordered_map>
 
 namespace browserdirector::layout {
@@ -20,19 +20,27 @@ std::string trim(std::string value) {
 }
 
 double number(const std::string& value, double fallback = 0.0) {
-    if (value.empty()) return fallback;
+    const auto text = trim(value);
+    if (text.empty()) return fallback;
     char* end = nullptr;
-    const double parsed = std::strtod(value.c_str(), &end);
-    return end == value.c_str() || !std::isfinite(parsed) ? fallback : parsed;
+    const double parsed = std::strtod(text.c_str(), &end);
+    if (end == text.c_str() || !std::isfinite(parsed)) return fallback;
+    while (*end && std::isspace(static_cast<unsigned char>(*end))) ++end;
+    return *end == '\\0' ? parsed : fallback;
 }
 
 double length(const std::string& value, double reference, double fallback = 0.0) {
     const auto text = trim(value);
     if (text.empty() || text == "auto") return fallback;
-    if (text.back() == '%') return reference * number(text.substr(0, text.size() - 1)) / 100.0;
+    if (text.back() == '%') {
+        const double percentage = number(text.substr(0, text.size() - 1),
+            std::numeric_limits<double>::quiet_NaN());
+        return std::isfinite(percentage) ? reference * percentage / 100.0 : fallback;
+    }
     if (text.size() >= 2 && text.substr(text.size() - 2) == "px")
         return number(text.substr(0, text.size() - 2), fallback);
-    return number(text, fallback);
+    const double unitless = number(text, fallback);
+    return unitless == 0.0 ? 0.0 : fallback;
 }
 
 std::vector<std::string> words(const std::string& value) {
@@ -66,6 +74,41 @@ double side_value(const css::ComputedStyle& style, const std::string& property,
                   const std::string& side, double reference, double fallback) {
     const auto found = style.find(property + "-" + side);
     return found == style.end() ? fallback : length(found->second, reference, fallback);
+}
+
+bool margin_is_auto(const css::ComputedStyle& style, const std::string& side) {
+    const auto explicit_side = style.find("margin-" + side);
+    if (explicit_side != style.end()) return trim(explicit_side->second) == "auto";
+    const auto shorthand = style.find("margin");
+    if (shorthand == style.end()) return false;
+    const auto parts = words(shorthand->second);
+    if (parts.empty() || parts.size() > 4) return false;
+    std::array<std::string, 4> values;
+    if (parts.size() == 1) values = {parts[0], parts[0], parts[0], parts[0]};
+    else if (parts.size() == 2) values = {parts[0], parts[1], parts[0], parts[1]};
+    else if (parts.size() == 3) values = {parts[0], parts[1], parts[2], parts[1]};
+    else values = {parts[0], parts[1], parts[2], parts[3]};
+    if (side == "top") return values[0] == "auto";
+    if (side == "right") return values[1] == "auto";
+    if (side == "bottom") return values[2] == "auto";
+    return values[3] == "auto";
+}
+
+double constrained_size(double value, const css::ComputedStyle& style,
+                        const std::string& min_property, const std::string& max_property,
+                        double reference, double extras, bool border_box) {
+    auto resolve = [&](const std::string& property, double fallback) {
+        const auto found = style.find(property);
+        if (found == style.end() || found->second == "none" || found->second == "auto")
+            return fallback;
+        double resolved = length(found->second, reference, fallback);
+        if (border_box && std::isfinite(resolved)) resolved = std::max(0.0, resolved - extras);
+        return resolved;
+    };
+    double minimum = resolve(min_property, 0.0);
+    double maximum = resolve(max_property, std::numeric_limits<double>::infinity());
+    if (minimum > maximum) maximum = minimum;
+    return std::max(minimum, std::min(value, maximum));
 }
 
 Edges border_values(const css::ComputedStyle& style, double reference) {
@@ -253,20 +296,34 @@ double layout_node(const html::Node& node, double x, double y, double available_
     const auto display = style.find("display");
     if (display != style.end() && display->second == "none") return 0.0;
 
-    const auto margin = edge_values(style, "margin", available_width);
+    auto margin = edge_values(style, "margin", available_width);
     const auto padding = edge_values(style, "padding", available_width);
     const auto border = border_values(style, available_width);
     const auto width_it = style.find("width");
-    const bool auto_width = width_it == style.end() || width_it->second == "auto";
-    const double horizontal_extras = margin.left + margin.right + padding.left +
-        padding.right + border.left + border.right;
-    double content_width = auto_width
-        ? std::max(0.0, available_width - horizontal_extras)
-        : std::max(0.0, length(width_it->second, available_width));
+    const bool auto_width = width_it == style.end() || trim(width_it->second) == "auto";
     const auto sizing = style.find("box-sizing");
-    if (!auto_width && sizing != style.end() && sizing->second == "border-box")
-        content_width = std::max(0.0, content_width - padding.left - padding.right -
-            border.left - border.right);
+    const bool border_box_sizing = sizing != style.end() && sizing->second == "border-box";
+    const double horizontal_box_extras = padding.left + padding.right + border.left + border.right;
+    double content_width = auto_width
+        ? std::max(0.0, available_width - margin.left - margin.right - horizontal_box_extras)
+        : std::max(0.0, length(width_it->second, available_width));
+    if (!auto_width && border_box_sizing)
+        content_width = std::max(0.0, content_width - horizontal_box_extras);
+    content_width = constrained_size(content_width, style, "min-width", "max-width",
+        available_width, horizontal_box_extras, border_box_sizing);
+    content_width = std::max(0.0, content_width);
+
+    const bool auto_left = margin_is_auto(style, "left");
+    const bool auto_right = margin_is_auto(style, "right");
+    if (!auto_width && (auto_left || auto_right)) {
+        const double remaining = available_width - content_width - horizontal_box_extras -
+            (auto_left ? 0.0 : margin.left) - (auto_right ? 0.0 : margin.right);
+        if (auto_left && auto_right) {
+            if (remaining >= 0.0) margin.left = margin.right = remaining / 2.0;
+            else { margin.left = 0.0; margin.right = remaining; }
+        } else if (auto_left) margin.left = remaining;
+        else margin.right = remaining;
+    }
 
     const double content_x = x + margin.left + border.left + padding.left;
     const double content_y = y + margin.top + border.top + padding.top;
@@ -296,11 +353,18 @@ double layout_node(const html::Node& node, double x, double y, double available_
     }
 
     const auto height_it = style.find("height");
-    if (height_it != style.end() && height_it->second != "auto")
-        content_height = std::max(0.0, length(height_it->second, 0.0, content_height));
-    const auto min_height = style.find("min-height");
-    if (min_height != style.end())
-        content_height = std::max(content_height, length(min_height->second, 0.0));
+    if (height_it != style.end() && trim(height_it->second) != "auto" &&
+        height_it->second.find('%') == std::string::npos) {
+        double specified_height = length(height_it->second, 0.0, content_height);
+        if (border_box_sizing)
+            specified_height = std::max(0.0, specified_height - padding.top - padding.bottom -
+                border.top - border.bottom);
+        content_height = std::max(0.0, specified_height);
+    }
+    const double vertical_box_extras = padding.top + padding.bottom + border.top + border.bottom;
+    content_height = constrained_size(content_height, style, "min-height", "max-height",
+        0.0, vertical_box_extras, border_box_sizing);
+    content_height = std::max(0.0, content_height);
 
     LayoutBox box;
     box.node = &node;
