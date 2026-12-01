@@ -1,4 +1,5 @@
 #include "browserdirector/layout/layout.hpp"
+#include "browserdirector/font/text.hpp"
 
 #include <algorithm>
 #include <array>
@@ -224,9 +225,39 @@ double font_size(const css::ComputedStyle& style) {
     return std::isfinite(resolved) && resolved >= 0.0 ? resolved : 16.0;
 }
 
+std::string font_family(const css::ComputedStyle& style) {
+    const auto found = style.find("font-family");
+    if (found == style.end()) return "sans-serif";
+    auto value = trim(found->second);
+    const auto comma = value.find(',');
+    if (comma != std::string::npos) value.resize(comma);
+    if (value.size() >= 2 && value.front() == '"' && value.back() == '"')
+        value = value.substr(1, value.size() - 2);
+    return value.empty() ? "sans-serif" : value;
+}
+
+int font_weight(const css::ComputedStyle& style) {
+    const auto found = style.find("font-weight");
+    if (found == style.end()) return 400;
+    if (found->second == "bold" || found->second == "bolder") return 700;
+    return static_cast<int>(std::clamp(number(found->second, 400), 100.0, 900.0));
+}
+
+bool font_italic(const css::ComputedStyle& style) {
+    const auto found = style.find("font-style");
+    return found != style.end() && found->second == "italic";
+}
+
+double shaped_width(const std::string& text, const css::ComputedStyle& style, double size) {
+    return font::TextShaper::shape(text, size, font_family(style),
+                                   font_weight(style), font_italic(style)).advance;
+}
+
 double line_height(const css::ComputedStyle& style, double size) {
     const auto found = style.find("line-height");
-    if (found == style.end() || trim(found->second) == "normal") return size * 1.2;
+    if (found == style.end() || trim(found->second) == "normal")
+        return font::TextShaper::shape("Hg", size, font_family(style),
+            font_weight(style), font_italic(style)).line_height;
     const auto value = trim(found->second);
     double resolved = std::numeric_limits<double>::quiet_NaN();
     if (value.size() >= 2 && value.substr(value.size() - 2) == "px")
@@ -290,60 +321,33 @@ struct LineBuilder {
                   const css::ComputedStyle& style, bool allow_wrap = true) {
         if (word.empty()) return;
         const double size = font_size(style);
-        const double glyph_width = size * 0.5;
-        const auto glyphs = utf8_glyphs(word);
-        std::string normalized_word;
-        for (const auto& glyph : glyphs) normalized_word += glyph;
-        const double word_width = static_cast<double>(glyphs.size()) * glyph_width;
-        const double gap_width = size * 0.25;
+        const double glyph_height = line_height(style, size);
+        const double word_width = shaped_width(word, style, size);
+        const double gap_width = shaped_width(" ", style, size);
         if (allow_wrap && has_content && pending_space &&
             cursor_x + gap_width + word_width > origin_x + max_width)
             flush();
         if (has_content && pending_space) cursor_x += gap_width;
         pending_space = false;
 
-        const double usable_width = std::max(glyph_width, origin_x + max_width - cursor_x);
-        if (word_width <= usable_width || !allow_wrap) {
-            result.text_fragments.push_back({&text_node, normalized_word,
-                {cursor_x, y, word_width, line_height(style, size)}});
-            cursor_x += word_width;
-        } else {
-            std::string piece;
-            std::size_t piece_glyph_count = 0;
-            for (const auto& glyph : glyphs) {
-                if (!piece.empty() && cursor_x + glyph_width > origin_x + max_width) {
-                    const double piece_width = static_cast<double>(piece_glyph_count) * glyph_width;
-                    result.text_fragments.push_back({&text_node, piece,
-                        {cursor_x - piece_width, y, piece_width, line_height(style, size)}});
-                    flush();
-                    piece.clear();
-                    piece_glyph_count = 0;
-                }
-                piece += glyph;
-                ++piece_glyph_count;
-                cursor_x += glyph_width;
-                height = std::max(height, line_height(style, size));
-                has_content = true;
-            }
-            if (!piece.empty()) {
-                const double piece_width = static_cast<double>(piece_glyph_count) * glyph_width;
-                result.text_fragments.push_back({&text_node, piece,
-                    {cursor_x - piece_width, y, piece_width, line_height(style, size)}});
-            }
-        }
-        height = std::max(height, line_height(style, size));
+        // Keep the shaped word intact: splitting it by codepoint would break
+        // ligatures, combining sequences, and HarfBuzz's glyph positioning.
+        result.text_fragments.push_back({&text_node, word,
+            {cursor_x, y, word_width, glyph_height}});
+        cursor_x += word_width;
+        height = std::max(height, glyph_height);
         has_content = true;
     }
 
     void add_preserved_text(const html::Node& node, const std::string& text,
                             const css::ComputedStyle& style, bool allow_wrap) {
+        (void)allow_wrap;
         const double size = font_size(style);
-        const double glyph_width = size * 0.5;
         const double glyph_height = line_height(style, size);
         std::string run;
         auto emit = [&]() {
             if (run.empty()) return;
-            const double width = static_cast<double>(utf8_glyphs(run).size()) * glyph_width;
+            const double width = shaped_width(run, style, size);
             result.text_fragments.push_back({&node, run, {cursor_x, y, width, glyph_height}});
             cursor_x += width;
             height = std::max(height, glyph_height);
@@ -361,18 +365,7 @@ struct LineBuilder {
                 continue;
             }
             ended_with_newline = false;
-            const std::string glyph = codepoint == "\t" ? "    " : codepoint;
-            const double glyphs_width = static_cast<double>(utf8_glyphs(glyph).size()) * glyph_width;
-            if (allow_wrap && !run.empty() &&
-                cursor_x + static_cast<double>(utf8_glyphs(run).size()) * glyph_width + glyphs_width >
-                    origin_x + max_width) {
-                emit();
-                flush();
-            } else if (allow_wrap && run.empty() && has_content &&
-                       cursor_x + glyphs_width > origin_x + max_width) {
-                flush();
-            }
-            run += glyph;
+            run += codepoint == "\t" ? "    " : codepoint;
         }
         emit();
         if (ended_with_newline) flush(true);
