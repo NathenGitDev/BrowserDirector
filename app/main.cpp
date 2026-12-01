@@ -7,10 +7,13 @@
 #include "browserdirector/js/script.hpp"
 #include "browserdirector/layout/layout.hpp"
 #include "browserdirector/paint/paint.hpp"
+#include "browserdirector/paint/software.hpp"
 #include "browserdirector/xml/parser.hpp"
 #include <fstream>
 #include <algorithm>
 #include <cctype>
+#include <cmath>
+#include <cstdlib>
 #include <filesystem>
 #include <iostream>
 #include <iterator>
@@ -68,7 +71,8 @@ void collect_local_stylesheets(
 }
 
 void print_layout(const browserdirector::layout::LayoutResult& result) {
-    std::cout << "\nLayout (1024px viewport; estimated text metrics): "
+    std::cout << "\nLayout (" << result.viewport_width
+              << "px viewport; estimated text metrics): "
               << result.document_height << "px document height\n";
     std::cout << "Text layout: " << result.lines.size() << " line boxes\n";
     std::size_t shown_lines = 0;
@@ -155,15 +159,33 @@ int load_remote(const std::string& address) {
 } // namespace
 
 int main(int argc, char** argv) {
-    if (argc != 2) {
-        std::cerr << "Usage: browserdirector <http(s)://url | local-html-or-xml-file>\n";
+    const bool render_mode = argc >= 2 && std::string(argv[1]) == "--render";
+    if ((!render_mode && argc != 2) ||
+        (render_mode && (argc < 4 || argc > 5))) {
+        std::cerr << "Usage:\\n"
+                  << "  browserdirector <http(s)://url | local-html-or-xml-file>\\n"
+                  << "  browserdirector --render <local-html-or-xml-file> <output.bmp> [viewport-width]\\n";
         return 2;
     }
-    const std::string input_name = argv[1];
+    const std::string input_name = render_mode ? argv[2] : argv[1];
+    double viewport_width = 1024.0;
+    if (render_mode && argc == 5) {
+        char* end = nullptr;
+        viewport_width = std::strtod(argv[4], &end);
+        if (end == argv[4] || *end != '\\0' || !std::isfinite(viewport_width) ||
+            viewport_width < 64.0 || viewport_width > 16384.0) {
+            std::cerr << "Viewport width must be between 64 and 16384 pixels.\\n";
+            return 2;
+        }
+    }
     const auto url = browserdirector::parse_url(input_name);
     if (url.valid()) {
         if (!url.is_http()) {
-            std::cerr << "Only HTTP and HTTPS URLs are supported.\n";
+            std::cerr << "Only HTTP and HTTPS URLs are supported.\\n";
+            return 2;
+        }
+        if (render_mode) {
+            std::cerr << "BMP rendering currently accepts local HTML/XML files only.\\n";
             return 2;
         }
         return load_remote(input_name);
@@ -241,11 +263,33 @@ int main(int argc, char** argv) {
     const browserdirector::css::StyleEngine style_engine;
     const auto styled_nodes = style_engine.compute(*dom, sheets);
     const browserdirector::layout::LayoutEngine layout_engine;
-    const auto layout_result = layout_engine.layout(*dom, styled_nodes, 1024.0);
+    const auto layout_result = layout_engine.layout(*dom, styled_nodes, viewport_width);
     print_layout(layout_result);
     const browserdirector::paint::PaintEngine paint_engine;
     const auto display_list = paint_engine.build(layout_result, styled_nodes);
-    std::cout << "Paint display list: " << display_list.commands.size()
-              << " commands (platform renderer not attached)\n";
+    std::cout << "Paint display list: " << display_list.commands.size() << " commands\\n";
+    if (render_mode) {
+        const double image_height = std::max(1.0, std::ceil(display_list.height));
+        if (!std::isfinite(image_height) || image_height > 16384.0) {
+            std::cerr << "Document is too tall for a single BMP (maximum 16384 pixels).\\n";
+            return 1;
+        }
+        try {
+            browserdirector::paint::SoftwareSurface surface(
+                static_cast<std::size_t>(std::ceil(display_list.width)),
+                static_cast<std::size_t>(image_height));
+            browserdirector::paint::render(display_list, surface);
+            std::string error;
+            if (!surface.write_bmp(argv[3], &error)) {
+                std::cerr << error << '\\n';
+                return 1;
+            }
+            std::cout << "Rendered " << surface.width() << "x" << surface.height()
+                      << " pixels to " << argv[3] << "\\n";
+        } catch (const std::exception& exception) {
+            std::cerr << "Could not create render surface: " << exception.what() << '\\n';
+            return 1;
+        }
+    }
     return 0;
 }
