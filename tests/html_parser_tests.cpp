@@ -53,7 +53,18 @@ int main(){
  auto wrapping_doc=parser.parse("<div style='width: 40px'>one two three four</div>");
  const auto wrapping_styles=styles.compute(*wrapping_doc,{});
  const auto wrapping_result=layout_engine.layout(*wrapping_doc,wrapping_styles,100.0);
+
  assert(wrapping_result.lines.size()>=2);
+ auto inline_doc=parser.parse("<div style='width: 100px'>one<b>two</b><br>three</div>");
+ const auto inline_styles=styles.compute(*inline_doc,{});
+ const auto inline_result=layout_engine.layout(*inline_doc,inline_styles,120.0);
+ assert(inline_result.lines.size()>=2);
+ assert(inline_result.lines.front().fragment_count==2);
+ const auto first_fragment=inline_result.text_fragments[inline_result.lines.front().first_fragment];
+ const auto second_fragment=inline_result.text_fragments[inline_result.lines.front().first_fragment+1];
+ assert(first_fragment.text=="one"&&second_fragment.text=="two");
+ assert(second_fragment.bounds.x==first_fragment.bounds.x+first_fragment.bounds.width);
+
 
  std::cout<<"BrowserDirector tests passed\n";
 }
