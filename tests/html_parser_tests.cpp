@@ -44,6 +44,16 @@ int main(){
   assert(box.padding.left==10.0);
   assert(box.border.left==2.0);
  }
+
  assert(measured_div&&layout_result.document_height>0.0);
+ assert(!layout_result.lines.empty()&&!layout_result.text_fragments.empty());
+ bool saw_hello=false,saw_world=false;
+ for(const auto& fragment:layout_result.text_fragments){saw_hello|=fragment.text=="Hello";saw_world|=fragment.text=="world";}
+ assert(saw_hello&&saw_world);
+ auto wrapping_doc=parser.parse("<div style='width: 40px'>one two three four</div>");
+ const auto wrapping_styles=styles.compute(*wrapping_doc,{});
+ const auto wrapping_result=layout_engine.layout(*wrapping_doc,wrapping_styles,100.0);
+ assert(wrapping_result.lines.size()>=2);
+
  std::cout<<"BrowserDirector tests passed\n";
 }
