@@ -7,7 +7,7 @@
 int main() {
     using browserdirector::font::TextShaper;
     const auto plain = TextShaper::shape("office", 18.0, "sans-serif");
-    const auto ligature = TextShaper::shape("office", 18.0, "sans-serif");
+    const auto ligature = TextShaper::shape("ffi", 18.0, "sans-serif");
     const auto pair = TextShaper::shape("AV", 24.0, "sans-serif");
     const auto a = TextShaper::shape("A", 24.0, "sans-serif");
     const auto v = TextShaper::shape("V", 24.0, "sans-serif");
@@ -16,7 +16,9 @@ int main() {
 
     assert(!plain.glyphs.empty());
     assert(ligature.advance > 0.0 && ligature.line_height > 0.0);
+    assert(ligature.glyphs.size() <= 3);
     assert(pair.advance > 0.0 && a.advance > 0.0 && v.advance > 0.0);
+    assert(pair.advance <= a.advance + v.advance + 0.01);
     assert(std::isfinite(combining.advance) && combining.advance > 0.0);
     assert(!arabic.glyphs.empty() && arabic.advance > 0.0);
     assert(plain.font_file == ligature.font_file);
