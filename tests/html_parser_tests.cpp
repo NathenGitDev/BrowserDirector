@@ -51,7 +51,7 @@ int main(){
  for(const auto& fragment:layout_result.text_fragments){saw_hello|=fragment.text=="Hello";saw_world|=fragment.text=="world";}
  assert(saw_hello&&saw_world);
  auto default_doc=parser.parse("<html><head><title>Hidden</title></head><body><h1>Heading</h1><p>Paragraph</p></body></html>");
- const default_styles=styles.compute(*default_doc,{});
+ const auto default_styles=styles.compute(*default_doc,{});
  const Node* heading=default_doc->first_element("h1");
  const Node* paragraph=default_doc->first_element("p");
  bool heading_default=false,paragraph_default=false,head_hidden=false;
