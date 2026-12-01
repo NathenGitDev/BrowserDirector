@@ -51,7 +51,7 @@ std::vector<std::filesystem::path> font_candidates(const std::string& family,
                                    : (italic ? "-Oblique" : "");
     if (f.find("mono") != std::string::npos || f.find("Courier") != std::string::npos)
         paths.emplace_back("/usr/share/fonts/truetype/dejavu/DejaVuSansMono" + style + ".ttf");
-    if (f.find("serif") != std::string::npos || f.find("Times") != std::string::npos)
+    if (f == "serif" || f.find("Times") != std::string::npos)
         paths.emplace_back("/usr/share/fonts/truetype/dejavu/DejaVuSerif" + style + ".ttf");
     paths.emplace_back("/usr/share/fonts/truetype/dejavu/DejaVuSans" + style + ".ttf");
     paths.emplace_back("/usr/share/fonts/truetype/liberation2/LiberationSans" +
