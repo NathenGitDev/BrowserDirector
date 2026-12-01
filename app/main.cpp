@@ -172,7 +172,7 @@ int main(int argc, char** argv) {
     if (render_mode && argc == 5) {
         char* end = nullptr;
         viewport_width = std::strtod(argv[4], &end);
-        if (end == argv[4] || *end != '\\0' || !std::isfinite(viewport_width) ||
+        if (end == argv[4] || *end != '\0' || !std::isfinite(viewport_width) ||
             viewport_width < 64.0 || viewport_width > 16384.0) {
             std::cerr << "Viewport width must be between 64 and 16384 pixels.\n";
             return 2;
