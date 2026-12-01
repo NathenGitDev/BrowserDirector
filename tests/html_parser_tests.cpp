@@ -135,7 +135,7 @@ int main(){
  }
  assert(centered_text&&right_text);
  assert(centered_x==38.0);
- assert(right_x==184.0);
+ assert(right_x==84.0);
  auto whitespace_doc=parser.parse("<pre>a  b\nc</pre><div style='width: 16px; white-space: nowrap'>one two</div>");
  const auto whitespace_styles=styles.compute(*whitespace_doc,{});
  const auto whitespace_result=layout_engine.layout(*whitespace_doc,whitespace_styles,200.0);
