@@ -147,7 +147,7 @@ struct LineBuilder {
         : result(output), origin_x(x), y(top), max_width(std::max(1.0, width)),
           cursor_x(x), first_fragment(output.text_fragments.size()) {}
 
-    void flush(bool force = false) {
+    void reset(double top) {\n        y = top;\n        cursor_x = origin_x;\n        height = 0.0;\n        first_fragment = result.text_fragments.size();\n        has_content = false;\n    }\n\n    void flush(bool force = false) {
         if (!has_content && !force) return;
         result.lines.push_back({{origin_x, y, cursor_x - origin_x, std::max(1.0, height)},
             first_fragment, result.text_fragments.size() - first_fragment});
@@ -277,7 +277,7 @@ double layout_node(const html::Node& node, double x, double y, double available_
                 line.flush();
                 block_y = line.y;
                 block_y += layout_node(*child, content_x, block_y, content_width, styles, result);
-                line = LineBuilder(result, content_x, block_y, content_width);
+                line.reset(block_y);
             } else {
                 append_inline(*child, style, styles, line);
             }
