@@ -36,7 +36,7 @@ std::vector<std::filesystem::path> font_candidates(const std::string& family,
         const bool bold = weight >= 600;
         const std::wstring suffix = italic ? (bold ? L"bi.ttf" : L"i.ttf")
                                            : (bold ? L"bd.ttf" : L".ttf");
-        if (f.find("serif") != std::string::npos || f.find("Times") != std::string::npos)
+        if (f == "serif" || f.find("Times") != std::string::npos)
             paths.push_back(root / (L"times" + suffix));
         else if (f.find("mono") != std::string::npos || f.find("Courier") != std::string::npos)
             paths.push_back(root / (L"cour" + suffix));
