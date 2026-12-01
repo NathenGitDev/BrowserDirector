@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <string>
 #include <limits>
+#include <utility>
 #include <unordered_map>
 
 namespace browserdirector::layout {
@@ -348,6 +349,31 @@ struct LineBuilder {
             ? "normal" : white_space_it->second;
         if (white_space == "pre" || white_space == "pre-wrap") {
             add_preserved_text(node, node.data, style, white_space == "pre-wrap");
+            return;
+        }
+        if (white_space == "pre-line") {
+            std::string word;
+            for (std::size_t i = 0; i < node.data.size(); ++i) {
+                const unsigned char ch = static_cast<unsigned char>(node.data[i]);
+                if (ch == '\r' || ch == '\n') {
+                    if (!word.empty()) {
+                        add_word(node, word, style);
+                        word.clear();
+                    }
+                    pending_space = false;
+                    flush(true);
+                    if (ch == '\r' && i + 1 < node.data.size() && node.data[i + 1] == '\n') ++i;
+                } else if (std::isspace(ch)) {
+                    if (!word.empty()) {
+                        add_word(node, word, style);
+                        word.clear();
+                    }
+                    if (has_content) pending_space = true;
+                } else {
+                    word += static_cast<char>(ch);
+                }
+            }
+            if (!word.empty()) add_word(node, word, style);
             return;
         }
         const bool allow_wrap = white_space != "nowrap";
