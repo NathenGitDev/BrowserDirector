@@ -9,6 +9,7 @@ add_library(browserdirector_engine
  src/html/tokenizer.cpp src/html/entities.cpp src/html/dom.cpp src/html/parser.cpp
  src/css/tokenizer.cpp src/css/parser.cpp src/css/selector.cpp src/css/cascade.cpp
  src/layout/layout.cpp
+ src/js/script.cpp
  src/network/http.cpp src/resource_loader.cpp)
 target_include_directories(browserdirector_engine PUBLIC include)
 target_compile_features(browserdirector_engine PUBLIC cxx_std_20)
@@ -39,4 +40,8 @@ if(BUILD_TESTING)
  add_executable(browserdirector_entity_tests tests/html_entity_tests.cpp)
  target_link_libraries(browserdirector_entity_tests PRIVATE browserdirector_engine)
  add_test(NAME browserdirector_entity_tests COMMAND browserdirector_entity_tests)
+
+ add_executable(browserdirector_js_tests tests/js_script_tests.cpp)
+ target_link_libraries(browserdirector_js_tests PRIVATE browserdirector_engine)
+ add_test(NAME browserdirector_js_tests COMMAND browserdirector_js_tests)
 endif()
