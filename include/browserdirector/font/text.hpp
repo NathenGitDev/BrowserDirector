@@ -15,6 +15,7 @@ struct Glyph {
 
 struct ShapedText {
     std::string font_file;
+    double pixel_size{0};
     double advance{0};
     double ascent{0};
     double descent{0};
