@@ -141,13 +141,23 @@ struct LineBuilder {
     double cursor_x;
     double height{0.0};
     std::size_t first_fragment;
-    bool has_content{false};\n    bool pending_space{false};
+    bool has_content{false};
+    bool pending_space{false};
 
     LineBuilder(LayoutResult& output, double x, double top, double width)
         : result(output), origin_x(x), y(top), max_width(std::max(1.0, width)),
           cursor_x(x), first_fragment(output.text_fragments.size()) {}
 
-    void reset(double top) {\n        y = top;\n        cursor_x = origin_x;\n        height = 0.0;\n        first_fragment = result.text_fragments.size();\n        has_content = false;\n        pending_space = false;\n    }\n\n    void flush(bool force = false) {
+    void reset(double top) {
+        y = top;
+        cursor_x = origin_x;
+        height = 0.0;
+        first_fragment = result.text_fragments.size();
+        has_content = false;
+        pending_space = false;
+    }
+
+    void flush(bool force = false) {
         if (!has_content && !force) return;
         result.lines.push_back({{origin_x, y, cursor_x - origin_x, std::max(1.0, height)},
             first_fragment, result.text_fragments.size() - first_fragment});
@@ -156,6 +166,7 @@ struct LineBuilder {
         height = 0.0;
         first_fragment = result.text_fragments.size();
         has_content = false;
+        pending_space = false;
     }
 
     void add_word(const html::Node& text_node, const std::string& word,
@@ -165,9 +176,12 @@ struct LineBuilder {
         const double glyph_width = size * 0.5;
         const double word_width = static_cast<double>(word.size()) * glyph_width;
         const double gap_width = size * 0.25;
-        if (has_content && cursor_x + gap_width + word_width > origin_x + max_width)
+        if (has_content && pending_space &&
+            cursor_x + gap_width + word_width > origin_x + max_width)
             flush();
-        if (has_content) cursor_x += gap_width;
+        if (has_content && pending_space) cursor_x += gap_width;
+        pending_space = false;
+
         const double usable_width = std::max(glyph_width, origin_x + max_width - cursor_x);
         if (word_width <= usable_width) {
             result.text_fragments.push_back({&text_node, word,
@@ -176,16 +190,15 @@ struct LineBuilder {
         } else {
             std::string piece;
             for (char ch : word) {
-                const double char_width = glyph_width;
-                if (!piece.empty() && cursor_x + char_width > origin_x + max_width) {
+                if (!piece.empty() && cursor_x + glyph_width > origin_x + max_width) {
+                    const double piece_width = static_cast<double>(piece.size()) * glyph_width;
                     result.text_fragments.push_back({&text_node, piece,
-                        {cursor_x - static_cast<double>(piece.size()) * glyph_width, y,
-                         static_cast<double>(piece.size()) * glyph_width, line_height(style, size)}});
+                        {cursor_x - piece_width, y, piece_width, line_height(style, size)}});
                     flush();
                     piece.clear();
                 }
                 piece += ch;
-                cursor_x += char_width;
+                cursor_x += glyph_width;
                 height = std::max(height, line_height(style, size));
                 has_content = true;
             }
@@ -201,18 +214,14 @@ struct LineBuilder {
 
     void add_text(const html::Node& node, const css::ComputedStyle& style) {
         std::string word;
-        bool pending_space = false;
         for (unsigned char ch : node.data) {
             if (std::isspace(ch)) {
                 if (!word.empty()) {
                     add_word(node, word, style);
                     word.clear();
                 }
-                pending_space = true;
+                if (has_content) pending_space = true;
             } else {
-                if (pending_space && has_content && cursor_x > origin_x)
-                    cursor_x += font_size(style) * 0.25;
-                pending_space = false;
                 word += static_cast<char>(ch);
             }
         }
