@@ -43,7 +43,7 @@ To export a local HTML or XML document as a BMP image:
 
 ## Current limitations
 
-BrowserDirector implements a subset of HTML and CSS. JavaScript is discovered but not executed. The Windows viewer does not yet support decoded images, clickable links, external stylesheet fetching, or full font shaping. Text metrics and layout are approximate.
+BrowserDirector implements a subset of HTML and CSS. JavaScript is discovered but not executed. The Windows viewer does not yet support decoded images, clickable links, external stylesheet fetching, Text shaping and glyph rasterization use HarfBuzz and FreeType.
 
 ## License
 
