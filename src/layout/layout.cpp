@@ -231,7 +231,7 @@ std::string font_family(const css::ComputedStyle& style) {
     auto value = trim(found->second);
     const auto comma = value.find(',');
     if (comma != std::string::npos) value.resize(comma);
-    if (value.size() >= 2 && (value.front() == '"' && value.back() == '"' ) || (value.front() == 39 && value.back() == 39))
+    if (value.size() >= 2 && ((value.front() == '"' && value.back() == '"' ) || (value.front() == 39 && value.back() == 39)))
         value = value.substr(1, value.size() - 2);
     return value.empty() ? "sans-serif" : value;
 }
@@ -245,7 +245,7 @@ int font_weight(const css::ComputedStyle& style) {
 
 bool font_italic(const css::ComputedStyle& style) {
     const auto found = style.find("font-style");
-    return found != style.end() && found->second == "italic";
+    return found != style.end() && (found->second == "italic" || found->second == "oblique");
 }
 
 double shaped_width(const std::string& text, const css::ComputedStyle& style, double size) {
