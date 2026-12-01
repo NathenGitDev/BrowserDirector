@@ -31,4 +31,8 @@ if(BUILD_TESTING)
  add_executable(browserdirector_tests tests/html_parser_tests.cpp)
  target_link_libraries(browserdirector_tests PRIVATE browserdirector_engine)
  add_test(NAME browserdirector_tests COMMAND browserdirector_tests)
+
+ add_executable(browserdirector_raw_text_tests tests/html_raw_text_tests.cpp)
+ target_link_libraries(browserdirector_raw_text_tests PRIVATE browserdirector_engine)
+ add_test(NAME browserdirector_raw_text_tests COMMAND browserdirector_raw_text_tests)
 endif()
