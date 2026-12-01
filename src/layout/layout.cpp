@@ -350,14 +350,17 @@ struct LineBuilder {
             has_content = true;
             run.clear();
         };
+        bool ended_with_newline = false;
         for (const auto& codepoint : utf8_glyphs(text)) {
             if (codepoint == "\r") continue;
             if (codepoint == "\n") {
                 emit();
                 pending_space = false;
                 flush(true);
+                ended_with_newline = true;
                 continue;
             }
+            ended_with_newline = false;
             const std::string glyph = codepoint == "\t" ? "    " : codepoint;
             const double glyphs_width = static_cast<double>(utf8_glyphs(glyph).size()) * glyph_width;
             if (allow_wrap && !run.empty() &&
@@ -372,6 +375,7 @@ struct LineBuilder {
             run += glyph;
         }
         emit();
+        if (ended_with_newline) flush(true);
         pending_space = false;
     }
 
@@ -385,6 +389,7 @@ struct LineBuilder {
         }
         if (white_space == "pre-line") {
             std::string word;
+            bool ended_with_newline = false;
             for (std::size_t i = 0; i < node.data.size(); ++i) {
                 const unsigned char ch = static_cast<unsigned char>(node.data[i]);
                 if (ch == '\r' || ch == '\n') {
@@ -394,6 +399,7 @@ struct LineBuilder {
                     }
                     pending_space = false;
                     flush(true);
+                    ended_with_newline = true;
                     if (ch == '\r' && i + 1 < node.data.size() && node.data[i + 1] == '\n') ++i;
                 } else if (std::isspace(ch)) {
                     if (!word.empty()) {
@@ -403,9 +409,11 @@ struct LineBuilder {
                     if (has_content) pending_space = true;
                 } else {
                     word += static_cast<char>(ch);
+                    ended_with_newline = false;
                 }
             }
             if (!word.empty()) add_word(node, word, style);
+            if (ended_with_newline) flush(true);
             return;
         }
         const bool allow_wrap = white_space != "nowrap";
