@@ -58,9 +58,9 @@ Render a local HTML/XML document into a full-page BMP image (viewport width defa
 ./build/browserdirector --render path/to/page.html page.bmp 1280
 ```
 
-The software surface is bounded to 16384 pixels per dimension and 64 million pixels total. BMP rendering currently accepts local documents. The built-in bitmap font is intentionally compact: lowercase ASCII is displayed using uppercase glyphs, and unsupported Unicode characters use a replacement glyph. This is a real raster output path, but not yet an interactive native window or a complete font renderer.
+On Windows, launching `browserdirector` opens the native graphical browser window. Enter an HTTP/HTTPS URL or a local HTML/XML file in the address bar; use Enter or Go to navigate, Ctrl+L to focus the address bar, F5 to reload, Alt+Left/Right for history, and the mouse wheel or scrollbar to scroll. `browserdirector_cli` retains the command-line inspection and `--render` BMP export tools. On non-Windows platforms, `browserdirector` remains the CLI executable until another native window backend is added.
 
-On Windows, the executable may be under a configuration folder such as build/Debug.
+The software surface is bounded to 16384 pixels per dimension and 64 million pixels total. The Windows viewer currently paints the engine's supported HTML/CSS subset and inline styles; JavaScript execution, image decoding, clickable links, external stylesheet fetching in the native shell, and full font shaping are not implemented. The built-in bitmap font maps lowercase ASCII to uppercase and uses a replacement glyph for unsupported Unicode.
 ## Roadmap
 1. Improve CSS2 selector coverage, pseudo-classes, media rules, and shorthand expansion
 2. Improve block formatting, inline line breaking, margin collapsing, and CSS2 layout behavior
