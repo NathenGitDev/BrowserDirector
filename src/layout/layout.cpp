@@ -1,10 +1,12 @@
 #include "browserdirector/layout/layout.hpp"
 
-#include <algorithm>\n#include <array>
+#include <algorithm>
+#include <array>
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
-#include <string>\n#include <limits>
+#include <string>
+#include <limits>
 #include <unordered_map>
 
 namespace browserdirector::layout {
@@ -26,7 +28,7 @@ double number(const std::string& value, double fallback = 0.0) {
     const double parsed = std::strtod(text.c_str(), &end);
     if (end == text.c_str() || !std::isfinite(parsed)) return fallback;
     while (*end && std::isspace(static_cast<unsigned char>(*end))) ++end;
-    return *end == '\\0' ? parsed : fallback;
+    return *end == '\0' ? parsed : fallback;
 }
 
 double length(const std::string& value, double reference, double fallback = 0.0) {
