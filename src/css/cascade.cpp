@@ -5,7 +5,7 @@
 #include <tuple>
 namespace browserdirector::css {
 namespace {
-bool inherited(const std::string& p){return p=="color"||p=="font-family"||p=="font-size"||p=="font-style"||p=="font-weight"||p=="line-height"||p=="text-align"||p=="text-decoration"||p=="visibility"||p=="white-space";}
+bool inherited(const std::string& p){return p=="color"||p=="direction"||p=="font-family"||p=="font-size"||p=="font-style"||p=="font-weight"||p=="line-height"||p=="text-align"||p=="text-decoration"||p=="visibility"||p=="white-space";}
 std::string trim(std::string s){auto a=s.find_first_not_of(" \t\r\n");if(a==s.npos)return {};auto b=s.find_last_not_of(" \t\r\n");return s.substr(a,b-a+1);}
 void walk(const html::Node& node,const std::vector<StyleSheet>& sheets,const ComputedStyle* parent,std::vector<StyledNode>& out){
  if(node.type==html::NodeType::Element){
