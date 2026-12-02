@@ -128,7 +128,7 @@ void set_size(FT_Face face, double size) {
 } // namespace
 
 ShapedText TextShaper::shape(const std::string& utf8, double pixel_size,
-                             const std::string& family, int weight, bool italic) {
+                             const std::string& family, int weight, bool italic, bool right_to_left) {
     ShapedText result;
     if (utf8.empty()) return result;
     result.font_file = resolve_font(family, weight, italic).string();
