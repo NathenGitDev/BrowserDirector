@@ -9,13 +9,14 @@ BrowserDirector is an experimental C++20 browser engine focused on compatibility
 - HTTP and HTTPS page loading through optional libcurl
 - CSS parsing, selector matching, cascading, and basic block/inline layout
 - HarfBuzz text shaping and FreeType glyph rasterization
+- FriBidi paragraph direction analysis and visual ordering for inline text
 - Software rendering with BMP export
 - Native Windows browser window with address bar, navigation history, and scrolling
 - Regression tests for the engine's core components
 
 ## Build
 
-Requires CMake 3.20+, a C++20 compiler, FreeType, and HarfBuzz. Linux builds also use Fontconfig. Install libcurl development files to enable network access.
+Requires CMake 3.20+, a C++20 compiler, FreeType, HarfBuzz, and FriBidi. Linux builds also use Fontconfig. Install libcurl development files to enable network access.
 
 ```sh
 cmake -S . -B build
@@ -26,7 +27,7 @@ ctest --test-dir build --output-on-failure
 On Windows, install the font libraries with vcpkg and configure CMake with its toolchain:
 
 ```powershell
-vcpkg install freetype harfbuzz[freetype] --triplet x64-windows
+vcpkg install freetype fribidi harfbuzz[freetype] --triplet x64-windows
 cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
 ```
 
@@ -36,7 +37,7 @@ On Windows, launch the graphical browser:
 .\build\Release\browserdirector.exe
 ```
 
-On Linux, install the required development packages (for example, `libfreetype-dev`, `libharfbuzz-dev`, `libfontconfig1-dev`, and `fonts-dejavu-core`). The current executable is command-line based:
+On Linux, install the required development packages (for example, `libfreetype-dev`, `libharfbuzz-dev`, `libfontconfig1-dev`, `libfribidi-dev`, and `fonts-dejavu-core`). The current executable is command-line based:
 
 ```sh
 ./build/browserdirector path/to/page.html
@@ -51,7 +52,7 @@ To export a local HTML or XML document as a BMP image:
 
 ## Current limitations
 
-BrowserDirector implements a subset of HTML and CSS. JavaScript is discovered but not executed. The Windows viewer does not yet support decoded images, clickable links, or external stylesheet fetching. Text shaping and glyph rasterization use HarfBuzz and FreeType with installed system fonts.
+BrowserDirector implements a subset of HTML and CSS. JavaScript is discovered but not executed. The Windows viewer does not yet support decoded images, clickable links, or external stylesheet fetching. Text shaping and glyph rasterization use HarfBuzz and FreeType with installed system fonts. FriBidi determines paragraph-level visual ordering of inline text runs; full CSS `unicode-bidi` behavior and bidi-aware editing/caret navigation are not implemented.
 
 ## License
 
