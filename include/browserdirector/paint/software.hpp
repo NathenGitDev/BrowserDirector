@@ -21,7 +21,7 @@ public:
     void fill_rect(const layout::Rect& rect, Color color) override;
     void draw_text(const layout::Rect& rect, const std::string& text,
                    Color color, double font_size, const std::string& font_family = "sans-serif",
-                   int font_weight = 400, bool italic = false) override;
+                   int font_weight = 400, bool italic = false, bool right_to_left = false) override;
     [[nodiscard]] bool write_bmp(const std::string& path,
                                  std::string* error = nullptr) const;
 
