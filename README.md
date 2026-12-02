@@ -9,7 +9,7 @@ BrowserDirector is an experimental C++20 browser engine focused on compatibility
 - HTTP and HTTPS page loading through optional libcurl
 - CSS parsing, selector matching, cascading, and basic block/inline layout
 - HarfBuzz text shaping and FreeType glyph rasterization
-- FriBidi paragraph direction analysis and visual ordering for inline text
+- FriBidi Unicode bidirectional analysis with visual directional-run ordering
 - Software rendering with BMP export
 - Native Windows browser window with address bar, navigation history, and scrolling
 - Regression tests for the engine's core components
@@ -52,7 +52,7 @@ To export a local HTML or XML document as a BMP image:
 
 ## Current limitations
 
-BrowserDirector implements a subset of HTML and CSS. JavaScript is discovered but not executed. The Windows viewer does not yet support decoded images, clickable links, or external stylesheet fetching. Text shaping and glyph rasterization use HarfBuzz and FreeType with installed system fonts. FriBidi determines paragraph-level visual ordering of inline text runs; full CSS `unicode-bidi` behavior and bidi-aware editing/caret navigation are not implemented.
+BrowserDirector implements a subset of HTML and CSS. JavaScript is discovered but not executed. The Windows viewer does not yet support decoded images, clickable links, or external stylesheet fetching. Text shaping and glyph rasterization use HarfBuzz and FreeType with installed system fonts. FriBidi resolves paragraph embedding levels and visual run order. Layout splits mixed-direction text into logical-order shaping runs before HarfBuzz shaping, supports inherited `direction` and inline `unicode-bidi` embedding, override, isolate, isolate-override, and plaintext controls. Full CSS inline formatting-context behavior, grapheme-aware caret navigation, and selection editing are not implemented.
 
 ## License
 
