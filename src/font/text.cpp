@@ -163,7 +163,13 @@ ShapedText TextShaper::shape(const std::string& utf8, double pixel_size,
         pen_x += positions[i].x_advance / 64.0;
         pen_y += positions[i].y_advance / 64.0;
     }
-    result.advance = std::abs(pen_x);
+    // HarfBuzz emits RTL runs with negative horizontal advances. Normalize
+    // their origin so the painter can place every run in a left-to-right
+    // surface coordinate system without reversing the glyph sequence.
+    const double run_left = std::min(0.0, pen_x);
+    const double run_right = std::max(0.0, pen_x);
+    for (auto& glyph : result.glyphs) glyph.x -= run_left;
+    result.advance = run_right - run_left;
     hb_buffer_destroy(buffer);
     hb_font_destroy(hb_font);
     return result;
