@@ -630,7 +630,7 @@ double layout_node(const html::Node& node, double x, double y, double available_
         const std::string default_align = base_direction == font::BaseDirection::RightToLeft
             ? "right" : "left";
         LineBuilder line(result, content_x, block_y, content_width,
-            align == style.end() ? default_align : align->second, base_direction);
+            align == style.end() ? default_align : align->second, base_direction, styles);
         for (const auto& child : node.children) {
             if (child->type == html::NodeType::Element && !hidden_element(*child) &&
                 is_block(*child, style_for(*child, styles))) {
