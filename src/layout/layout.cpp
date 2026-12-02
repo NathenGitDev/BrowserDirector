@@ -1,5 +1,6 @@
 #include "browserdirector/layout/layout.hpp"
 #include "browserdirector/font/text.hpp"
+#include "browserdirector/font/bidi.hpp"
 
 #include <algorithm>
 #include <array>
@@ -72,7 +73,7 @@ std::vector<std::string> utf8_glyphs(const std::string& value) {
         else if (lead >= 0xE0 && lead <= 0xEF) count = 3;
         else if (lead >= 0xF0 && lead <= 0xF4) count = 4;
 
-        bool valid = count > 1 && i + count <= value.size();
+        bool valid = count == 1 ? lead <= 0x7F : i + count <= value.size();
         if (valid) {
             for (std::size_t j = 1; j < count; ++j) {
                 const auto continuation = static_cast<unsigned char>(value[i + j]);
@@ -283,14 +284,16 @@ struct LineBuilder {
     double height{0.0};
     std::size_t first_fragment;
     std::string text_align;
+    font::BaseDirection base_direction{font::BaseDirection::LeftToRight};
     bool has_content{false};
     bool pending_space{false};
 
     LineBuilder(LayoutResult& output, double x, double top, double width,
-                std::string alignment = "left")
+                std::string alignment = "left",
+                font::BaseDirection direction = font::BaseDirection::LeftToRight)
         : result(output), origin_x(x), y(top), max_width(std::max(0.0, width)),
           cursor_x(x), first_fragment(output.text_fragments.size()),
-          text_align(std::move(alignment)) {}
+          text_align(std::move(alignment)), base_direction(direction) {}
 
     void reset(double top) {
         y = top;
@@ -308,6 +311,54 @@ struct LineBuilder {
         if (text_align == "center") offset = std::max(0.0, max_width - line_width) / 2.0;
         else if (text_align == "right") offset = std::max(0.0, max_width - line_width);
         const auto end_fragment = result.text_fragments.size();
+
+        // Resolve the complete line as one Unicode paragraph. Each word remains
+        // an indivisible shaping unit (HarfBuzz handles glyph order inside it),
+        // while FriBidi determines the visual order of words and inter-word gaps.
+        const std::size_t fragment_count = end_fragment - first_fragment;
+        if (fragment_count > 1) {
+            std::string paragraph;
+            std::vector<std::size_t> item_for_codepoint;
+            std::vector<double> gap_widths(fragment_count - 1, 0.0);
+            std::vector<std::size_t> visual_items;
+            std::vector<bool> seen(fragment_count * 2 - 1, false);
+            for (std::size_t i = 0; i < fragment_count; ++i) {
+                const auto& fragment = result.text_fragments[first_fragment + i];
+                for (const auto& codepoint : utf8_glyphs(fragment.text)) {
+                    paragraph += codepoint;
+                    item_for_codepoint.push_back(i);
+                }
+                if (i + 1 < fragment_count) {
+                    const auto& next = result.text_fragments[first_fragment + i + 1];
+                    gap_widths[i] = std::max(0.0,
+                        next.bounds.x - (fragment.bounds.x + fragment.bounds.width));
+                    if (gap_widths[i] > 0.01) {
+                        paragraph += " ";
+                        item_for_codepoint.push_back(fragment_count + i);
+                    }
+                }
+            }
+            const auto bidi = font::BidiResolver::resolve(paragraph, base_direction);
+            for (const auto logical_index : bidi.visual_to_logical) {
+                if (logical_index >= item_for_codepoint.size()) continue;
+                const auto item = item_for_codepoint[logical_index];
+                if (item < seen.size() && !seen[item]) {
+                    seen[item] = true;
+                    visual_items.push_back(item);
+                }
+            }
+            double visual_x = origin_x;
+            for (const auto item : visual_items) {
+                if (item < fragment_count) {
+                    auto& fragment = result.text_fragments[first_fragment + item];
+                    fragment.bounds.x = visual_x;
+                    visual_x += fragment.bounds.width;
+                } else {
+                    const auto gap_index = item - fragment_count;
+                    if (gap_index < gap_widths.size()) visual_x += gap_widths[gap_index];
+                }
+            }
+        }
         for (std::size_t i = first_fragment; i < end_fragment; ++i)
             result.text_fragments[i].bounds.x += offset;
         result.lines.push_back({{origin_x + offset, y, line_width, std::max(1.0, height)},
@@ -490,8 +541,13 @@ double layout_node(const html::Node& node, double x, double y, double available_
 
     if (!is_block(node, style)) {
         const auto align = style.find("text-align");
+        const auto direction = style.find("direction");
+        const auto base_direction = direction != style.end() && direction->second == "rtl"
+            ? font::BaseDirection::RightToLeft : font::BaseDirection::LeftToRight;
+        const std::string default_align = base_direction == font::BaseDirection::RightToLeft
+            ? "right" : "left";
         LineBuilder inline_line(result, content_x, content_y, content_width,
-            align == style.end() ? "left" : align->second);
+            align == style.end() ? default_align : align->second, base_direction);
         for (const auto& child : node.children) append_inline(*child, style, styles, inline_line);
         inline_line.flush();
         content_height = inline_line.y - content_y;
@@ -500,8 +556,13 @@ double layout_node(const html::Node& node, double x, double y, double available_
         double previous_bottom_margin = 0.0;
         bool previous_was_block = false;
         const auto align = style.find("text-align");
+        const auto direction = style.find("direction");
+        const auto base_direction = direction != style.end() && direction->second == "rtl"
+            ? font::BaseDirection::RightToLeft : font::BaseDirection::LeftToRight;
+        const std::string default_align = base_direction == font::BaseDirection::RightToLeft
+            ? "right" : "left";
         LineBuilder line(result, content_x, block_y, content_width,
-            align == style.end() ? "left" : align->second);
+            align == style.end() ? default_align : align->second, base_direction);
         for (const auto& child : node.children) {
             if (child->type == html::NodeType::Element && !hidden_element(*child) &&
                 is_block(*child, style_for(*child, styles))) {
