@@ -249,10 +249,10 @@ bool font_italic(const css::ComputedStyle& style) {
     return found != style.end() && (found->second == "italic" || found->second == "oblique");
 }
 
-double shaped_width(const std::string& text, const css::ComputedStyle& style, double size) {
+double shaped_width(const std::string& text, const css::ComputedStyle& style, double size, bool right_to_left = false) {
     if (size <= 0.0) return 0.0;
     return font::TextShaper::shape(text, size, font_family(style),
-                                   font_weight(style), font_italic(style)).advance;
+                                   font_weight(style), font_italic(style), right_to_left).advance;
 }
 
 double line_height(const css::ComputedStyle& style, double size) {
@@ -384,10 +384,11 @@ struct LineBuilder {
                 if (original.bidi_control) continue;
                 const auto& style = style_for(*original.text_node, styles);
                 const double size = font_size(style);
-                const double width = shaped_width(segment.text, style, size);
+                const bool right_to_left = (segment.level & 1U) != 0;
+                const double width = shaped_width(segment.text, style, size, right_to_left);
                 const double fragment_height = line_height(style, size);
                 visual_fragments.push_back({original.text_node, segment.text,
-                    {visual_x, y, width, fragment_height}, false});
+                    {visual_x, y, width, fragment_height}, false, right_to_left});
                 visual_x += width;
             }
         } else {
