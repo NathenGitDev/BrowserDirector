@@ -18,7 +18,7 @@ public:
         ++fills;
     }
     void draw_text(const browserdirector::layout::Rect&, const std::string&,
-                   browserdirector::paint::Color, double, const std::string&, int, bool) override {
+                   browserdirector::paint::Color, double, const std::string&, int, bool, bool) override {
         ++texts;
     }
 };
