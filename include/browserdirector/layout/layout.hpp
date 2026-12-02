@@ -37,6 +37,7 @@ struct TextFragment {
     std::string text;
     Rect bounds;
     bool bidi_control{false};
+    bool right_to_left{false};
 };
 
 struct LineBox {
