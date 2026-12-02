@@ -36,6 +36,7 @@ struct TextFragment {
     const html::Node* text_node{nullptr};
     std::string text;
     Rect bounds;
+    bool bidi_control{false};
 };
 
 struct LineBox {
