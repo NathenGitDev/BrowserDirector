@@ -113,7 +113,7 @@ DisplayList PaintEngine::build(const layout::LayoutResult& layout,
     }
 
     for (const auto& fragment : layout.text_fragments) {
-        if (!fragment.text_node || fragment.text.empty()) continue;
+        if (!fragment.text_node || fragment.text.empty() || fragment.bidi_control) continue;
         const auto& style = style_for(fragment.text_node, style_map);
         const auto color = parse_color(property(style, "color", "black"),
                                        {0, 0, 0, 255});
