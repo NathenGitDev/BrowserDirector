@@ -61,14 +61,19 @@ BidiResult BidiResolver::resolve(const std::string& utf8, BaseDirection directio
 
     std::vector<FriBidiChar> visual(logical.size());
     std::vector<FriBidiStrIndex> logical_to_visual(logical.size());
+    std::vector<FriBidiStrIndex> visual_to_logical(logical.size());
+    std::vector<FriBidiLevel> levels(logical.size());
     FriBidiParType base = direction == BaseDirection::LeftToRight ? FRIBIDI_PAR_LTR :
         direction == BaseDirection::RightToLeft ? FRIBIDI_PAR_RTL : FRIBIDI_PAR_ON;
 
-    if (fribidi_log2vis(logical.data(), count, &base, visual.data(),
-                        logical_to_visual.data(),
-                        reinterpret_cast<FriBidiStrIndex*>(result.visual_to_logical.data()),
-                        reinterpret_cast<FriBidiLevel*>(result.embedding_levels.data())) == 0)
-        throw std::runtime_error("FriBidi could not resolve paragraph direction");
+    // The return value is the maximum embedding level, so zero is a valid
+    // result for an entirely left-to-right paragraph.
+    fribidi_log2vis(logical.data(), count, &base, visual.data(),
+                    logical_to_visual.data(), visual_to_logical.data(), levels.data());
+    for (std::size_t i = 0; i < logical.size(); ++i) {
+        result.visual_to_logical[i] = static_cast<std::uint32_t>(visual_to_logical[i]);
+        result.embedding_levels[i] = static_cast<std::uint8_t>(levels[i]);
+    }
 
     result.resolved_direction = FRIBIDI_IS_RTL(base)
         ? BaseDirection::RightToLeft : BaseDirection::LeftToRight;
