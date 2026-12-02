@@ -52,7 +52,7 @@ To export a local HTML or XML document as a BMP image:
 
 ## Current limitations
 
-BrowserDirector implements a subset of HTML and CSS. JavaScript is discovered but not executed. The Windows viewer does not yet support decoded images, clickable links, or external stylesheet fetching. Text shaping and glyph rasterization use HarfBuzz and FreeType with installed system fonts. FriBidi resolves paragraph embedding levels and visual run order. Layout splits mixed-direction text into logical-order shaping runs before HarfBuzz shaping, supports inherited `direction` and inline `unicode-bidi` embedding, override, isolate, isolate-override, and plaintext controls. Full CSS inline formatting-context behavior, grapheme-aware caret navigation, and selection editing are not implemented.
+BrowserDirector implements a subset of HTML and CSS. JavaScript is discovered but not executed. The Windows viewer does not yet support decoded images, clickable links, or external stylesheet fetching. Text shaping and glyph rasterization use HarfBuzz and FreeType with installed system fonts. FriBidi resolves paragraph embedding levels and visual run order. Layout splits mixed-direction text into logical-order shaping runs before HarfBuzz shaping, passes each run's resolved direction to HarfBuzz (including RTL punctuation mirroring), supports inherited `direction` and inline `unicode-bidi` embedding, override, isolate, isolate-override, and plaintext controls. Full CSS inline formatting-context behavior, grapheme-aware caret geometry, text selection, and caret navigation are not implemented; the current engine has no editable text-control pipeline.
 
 ## License
 
