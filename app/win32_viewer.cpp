@@ -226,9 +226,9 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
     case WM_CREATE: {
         state->address = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"https://example.com/",
             WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL | WS_TABSTOP, 8, 8, 600, 26,
-            window, reinterpret_cast<HMENU>(address_id), nullptr, nullptr);
+            window, reinterpret_cast<HMENU>(static_cast<INT_PTR>(address_id)), nullptr, nullptr);
         state->go = CreateWindowW(L"BUTTON", L"Go", WS_CHILD | WS_VISIBLE | WS_TABSTOP,
-            616, 8, 64, 26, window, reinterpret_cast<HMENU>(go_id), nullptr, nullptr);
+            616, 8, 64, 26, window, reinterpret_cast<HMENU>(static_cast<INT_PTR>(go_id)), nullptr, nullptr);
         SendMessageW(state->address, EM_SETLIMITTEXT, 4096, 0);
         SetWindowSubclass(state->address, address_proc, 1,
                           reinterpret_cast<DWORD_PTR>(window));
@@ -303,8 +303,9 @@ LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lp
             info.bmiHeader.biPlanes = 1;
             info.bmiHeader.biBitCount = 32;
             info.bmiHeader.biCompression = BI_RGB;
+            const int viewport_height = std::max(0, static_cast<int>(client.bottom) - toolbar_height);
             const int visible = std::min(state->image_height - state->scroll_y,
-                                         std::max(0L, client.bottom - toolbar_height));
+                                         viewport_height);
             if (visible > 0)
                 StretchDIBits(dc, 0, toolbar_height, state->image_width, visible,
                     0, state->scroll_y, state->image_width, visible, state->dib.data(),
@@ -328,8 +329,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     WNDCLASSEXW wc{sizeof(wc)};
     wc.lpfnWndProc = window_proc;
     wc.hInstance = instance;
-    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    wc.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
+    wc.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
+    wc.hIcon = LoadIconW(nullptr, MAKEINTRESOURCEW(32512));
     wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
     wc.lpszClassName = class_name;
     if (!RegisterClassExW(&wc)) return 1;
