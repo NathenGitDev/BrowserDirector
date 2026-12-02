@@ -285,15 +285,15 @@ struct LineBuilder {
     std::size_t first_fragment;
     std::string text_align;
     font::BaseDirection base_direction{font::BaseDirection::LeftToRight};
+    const StyleMap& styles;
     bool has_content{false};
     bool pending_space{false};
 
     LineBuilder(LayoutResult& output, double x, double top, double width,
-                std::string alignment = "left",
-                font::BaseDirection direction = font::BaseDirection::LeftToRight)
+                std::string alignment, font::BaseDirection direction, const StyleMap& style_map)
         : result(output), origin_x(x), y(top), max_width(std::max(0.0, width)),
           cursor_x(x), first_fragment(output.text_fragments.size()),
-          text_align(std::move(alignment)), base_direction(direction) {}
+          text_align(std::move(alignment)), base_direction(direction), styles(style_map) {}
 
     void reset(double top) {
         y = top;
@@ -306,69 +306,125 @@ struct LineBuilder {
 
     void flush(bool force = false) {
         if (!has_content && !force) return;
-        const double line_width = std::max(0.0, cursor_x - origin_x);
-        double offset = 0.0;
-        if (text_align == "center") offset = std::max(0.0, max_width - line_width) / 2.0;
-        else if (text_align == "right") offset = std::max(0.0, max_width - line_width);
-        const auto end_fragment = result.text_fragments.size();
-
-        // Resolve the complete line as one Unicode paragraph. Each word remains
-        // an indivisible shaping unit (HarfBuzz handles glyph order inside it),
-        // while FriBidi determines the visual order of words and inter-word gaps.
+        const std::size_t end_fragment = result.text_fragments.size();
         const std::size_t fragment_count = end_fragment - first_fragment;
-        if (fragment_count > 1) {
-            std::string paragraph;
-            std::vector<std::size_t> item_for_codepoint;
-            std::vector<double> gap_widths(fragment_count - 1, 0.0);
-            std::vector<std::size_t> visual_items;
-            std::vector<bool> seen(fragment_count * 2 - 1, false);
-            for (std::size_t i = 0; i < fragment_count; ++i) {
-                const auto& fragment = result.text_fragments[first_fragment + i];
-                for (const auto& codepoint : utf8_glyphs(fragment.text)) {
-                    paragraph += codepoint;
-                    item_for_codepoint.push_back(i);
-                }
-                if (i + 1 < fragment_count) {
-                    const auto& next = result.text_fragments[first_fragment + i + 1];
-                    gap_widths[i] = std::max(0.0,
-                        next.bounds.x - (fragment.bounds.x + fragment.bounds.width));
-                    if (gap_widths[i] > 0.01) {
-                        paragraph += " ";
-                        item_for_codepoint.push_back(fragment_count + i);
-                    }
-                }
+        const double original_line_width = std::max(0.0, cursor_x - origin_x);
+        double offset = 0.0;
+        if (text_align == "center") offset = std::max(0.0, max_width - original_line_width) / 2.0;
+        else if (text_align == "right") offset = std::max(0.0, max_width - original_line_width);
+
+        struct Segment {
+            std::size_t item{0};
+            std::uint8_t level{0};
+            std::string text;
+            bool gap{false};
+        };
+        std::string paragraph;
+        std::vector<std::size_t> item_for_codepoint;
+        std::vector<double> gap_widths(fragment_count > 0 ? fragment_count - 1 : 0, 0.0);
+        for (std::size_t i = 0; i < fragment_count; ++i) {
+            const auto& fragment = result.text_fragments[first_fragment + i];
+            for (const auto& cp : utf8_glyphs(fragment.text)) {
+                paragraph += cp;
+                item_for_codepoint.push_back(i);
             }
-            const auto bidi = font::BidiResolver::resolve(paragraph, base_direction);
-            for (const auto logical_index : bidi.visual_to_logical) {
-                if (logical_index >= item_for_codepoint.size()) continue;
-                const auto item = item_for_codepoint[logical_index];
-                if (item < seen.size() && !seen[item]) {
-                    seen[item] = true;
-                    visual_items.push_back(item);
-                }
-            }
-            double visual_x = origin_x;
-            for (const auto item : visual_items) {
-                if (item < fragment_count) {
-                    auto& fragment = result.text_fragments[first_fragment + item];
-                    fragment.bounds.x = visual_x;
-                    visual_x += fragment.bounds.width;
-                } else {
-                    const auto gap_index = item - fragment_count;
-                    if (gap_index < gap_widths.size()) visual_x += gap_widths[gap_index];
+            if (i + 1 < fragment_count) {
+                const auto& next = result.text_fragments[first_fragment + i + 1];
+                gap_widths[i] = std::max(0.0,
+                    next.bounds.x - (fragment.bounds.x + fragment.bounds.width));
+                if (gap_widths[i] > 0.01) {
+                    paragraph += " ";
+                    item_for_codepoint.push_back(fragment_count + i);
                 }
             }
         }
-        for (std::size_t i = first_fragment; i < end_fragment; ++i)
-            result.text_fragments[i].bounds.x += offset;
-        result.lines.push_back({{origin_x + offset, y, line_width, std::max(1.0, height)},
-            first_fragment, end_fragment - first_fragment});
+
+        std::vector<TextFragment> visual_fragments;
+        double visual_x = origin_x;
+        if (!paragraph.empty()) {
+            const auto bidi = font::BidiResolver::resolve(paragraph, base_direction);
+            std::vector<Segment> segments;
+            std::vector<std::size_t> segment_for_codepoint(item_for_codepoint.size(), 0);
+            for (std::size_t i = 0; i < item_for_codepoint.size(); ++i) {
+                const auto item = item_for_codepoint[i];
+                const auto level = i < bidi.embedding_levels.size() ? bidi.embedding_levels[i] : 0;
+                const bool gap = item >= fragment_count;
+                if (!segments.empty() && segments.back().item == item &&
+                    segments.back().level == level && segments.back().gap == gap) {
+                    segments.back().text += utf8_glyphs(paragraph.substr(0, 0)).empty() ? "" : "";
+                }
+                // Append the exact UTF-8 codepoint at this logical index.
+                std::size_t byte = 0;
+                std::size_t cp_index = 0;
+                std::string cp_text;
+                for (const auto& cp : utf8_glyphs(paragraph)) {
+                    if (cp_index++ == i) { cp_text = cp; break; }
+                    byte += cp.size();
+                }
+                if (!segments.empty() && segments.back().item == item &&
+                    segments.back().level == level && segments.back().gap == gap) {
+                    segments.back().text += cp_text;
+                    segment_for_codepoint[i] = segments.size() - 1;
+                } else {
+                    segments.push_back({item, level, cp_text, gap});
+                    segment_for_codepoint[i] = segments.size() - 1;
+                }
+            }
+
+            std::vector<bool> emitted(segments.size(), false);
+            std::vector<std::size_t> visual_order;
+            for (const auto logical_index : bidi.visual_to_logical) {
+                if (logical_index >= segment_for_codepoint.size()) continue;
+                const auto segment_index = segment_for_codepoint[logical_index];
+                if (!emitted[segment_index]) {
+                    emitted[segment_index] = true;
+                    visual_order.push_back(segment_index);
+                }
+            }
+
+            for (const auto segment_index : visual_order) {
+                const auto& segment = segments[segment_index];
+                if (segment.gap) {
+                    const auto gap_index = segment.item - fragment_count;
+                    if (gap_index < gap_widths.size()) visual_x += gap_widths[gap_index];
+                    continue;
+                }
+                const auto& original = result.text_fragments[first_fragment + segment.item];
+                if (original.bidi_control) continue;
+                const auto& style = style_for(*original.text_node, styles);
+                const double size = font_size(style);
+                const double width = shaped_width(segment.text, style, size);
+                const double fragment_height = line_height(style, size);
+                visual_fragments.push_back({original.text_node, segment.text,
+                    {visual_x, y, width, fragment_height}, false});
+                visual_x += width;
+            }
+        } else {
+            for (std::size_t i = first_fragment; i < end_fragment; ++i)
+                if (!result.text_fragments[i].bidi_control)
+                    visual_fragments.push_back(result.text_fragments[i]);
+        }
+
+        result.text_fragments.erase(result.text_fragments.begin() +
+            static_cast<std::ptrdiff_t>(first_fragment), result.text_fragments.end());
+        for (auto& fragment : visual_fragments) {
+            fragment.bounds.x += offset;
+            result.text_fragments.push_back(std::move(fragment));
+        }
+        const std::size_t final_end = result.text_fragments.size();
+        result.lines.push_back({{origin_x + offset, y, original_line_width, std::max(1.0, height)},
+            first_fragment, final_end - first_fragment});
         y += std::max(1.0, height);
         cursor_x = origin_x;
         height = 0.0;
         first_fragment = result.text_fragments.size();
         has_content = false;
         pending_space = false;
+    }
+
+    void add_bidi_control(const html::Node& node, const std::string& control) {
+        result.text_fragments.push_back({&node, control, {cursor_x, y, 0.0, 0.0}, true});
+        has_content = true;
     }
 
     void add_word(const html::Node& text_node, const std::string& word,
@@ -494,7 +550,28 @@ void append_inline(const html::Node& node, const css::ComputedStyle& inherited_s
         line.flush(true);
         return;
     }
+    const auto direction = style.find("direction");
+    const bool rtl = direction != style.end() && direction->second == "rtl";
+    const auto ub = style.find("unicode-bidi");
+    const std::string mode = ub == style.end() ? "normal" : ub->second;
+    std::string open_control, close_control;
+    if (mode == "embed" || mode == "bidi-override") {
+        open_control = mode == "embed" ? (rtl ? "\xE2\x80\xAB" : "\xE2\x80\xAA")
+                                       : (rtl ? "\xE2\x80\xAE" : "\xE2\x80\xAD");
+        close_control = "\xE2\x80\xAC"; // PDF
+    } else if (mode == "isolate" || mode == "isolate-override") {
+        open_control = rtl ? "\xE2\x81\xA7" : "\xE2\x81\xA6"; // RLI/LRI
+        if (mode == "isolate-override")
+            open_control += rtl ? "\xE2\x80\xAE" : "\xE2\x80\xAD";
+        close_control = mode == "isolate-override"
+            ? "\xE2\x80\xAC\xE2\x81\xA9" : "\xE2\x81\xA9";
+    } else if (mode == "plaintext") {
+        open_control = "\xE2\x81\xA8"; // FSI
+        close_control = "\xE2\x81\xA9"; // PDI
+    }
+    if (!open_control.empty()) line.add_bidi_control(node, open_control);
     for (const auto& child : node.children) append_inline(*child, style, styles, line);
+    if (!close_control.empty()) line.add_bidi_control(node, close_control);
 }
 
 double layout_node(const html::Node& node, double x, double y, double available_width,
@@ -547,7 +624,7 @@ double layout_node(const html::Node& node, double x, double y, double available_
         const std::string default_align = base_direction == font::BaseDirection::RightToLeft
             ? "right" : "left";
         LineBuilder inline_line(result, content_x, content_y, content_width,
-            align == style.end() ? default_align : align->second, base_direction);
+            align == style.end() ? default_align : align->second, base_direction, styles);
         for (const auto& child : node.children) append_inline(*child, style, styles, inline_line);
         inline_line.flush();
         content_height = inline_line.y - content_y;
