@@ -23,6 +23,10 @@ int main() {
     assert(pair.advance <= a.advance + v.advance + 0.01);
     assert(std::isfinite(combining.advance) && combining.advance > 0.0);
     assert(!arabic.glyphs.empty() && arabic.advance > 0.0);
+    for (const auto& glyph : arabic.glyphs) {
+        assert(std::isfinite(glyph.x));
+        assert(glyph.x >= 0.0);
+    }
     assert(plain.font_file == ligature.font_file);
     assert(std::abs(mono_i.advance - mono_w.advance) < 0.05);
 
