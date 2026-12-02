@@ -344,23 +344,14 @@ struct LineBuilder {
         if (!paragraph.empty()) {
             const auto bidi = font::BidiResolver::resolve(paragraph, base_direction);
             std::vector<Segment> segments;
+            const auto codepoints = utf8_glyphs(paragraph);
             std::vector<std::size_t> segment_for_codepoint(item_for_codepoint.size(), 0);
             for (std::size_t i = 0; i < item_for_codepoint.size(); ++i) {
                 const auto item = item_for_codepoint[i];
                 const auto level = i < bidi.embedding_levels.size() ? bidi.embedding_levels[i] : 0;
                 const bool gap = item >= fragment_count;
-                if (!segments.empty() && segments.back().item == item &&
-                    segments.back().level == level && segments.back().gap == gap) {
-                    segments.back().text += utf8_glyphs(paragraph.substr(0, 0)).empty() ? "" : "";
-                }
-                // Append the exact UTF-8 codepoint at this logical index.
-                std::size_t byte = 0;
-                std::size_t cp_index = 0;
-                std::string cp_text;
-                for (const auto& cp : utf8_glyphs(paragraph)) {
-                    if (cp_index++ == i) { cp_text = cp; break; }
-                    byte += cp.size();
-                }
+                // Decode once, then preserve each logical codepoint in its run.
+                const std::string& cp_text = codepoints[i];
                 if (!segments.empty() && segments.back().item == item &&
                     segments.back().level == level && segments.back().gap == gap) {
                     segments.back().text += cp_text;
