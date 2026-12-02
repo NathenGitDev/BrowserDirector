@@ -62,7 +62,7 @@ std::vector<std::filesystem::path> font_candidates(const std::string& family,
     return paths;
 }
 
-std::filesystem::path resolve_font(const std::string& family, int weight, bool italic) {
+std::filesystem::path resolve_font(const std::string& family, int weight, bool italic, bool right_to_left) {
 #ifndef _WIN32
     if (FcInit()) {
         FcPattern* pattern = FcPatternCreate();
@@ -149,6 +149,7 @@ ShapedText TextShaper::shape(const std::string& utf8, double pixel_size,
     hb_buffer_add_utf8(buffer, utf8.data(), static_cast<int>(utf8.size()), 0,
                        static_cast<int>(utf8.size()));
     hb_buffer_guess_segment_properties(buffer);
+    if (right_to_left) hb_buffer_set_direction(buffer, HB_DIRECTION_RTL);
     hb_shape(hb_font, buffer, nullptr, 0);
     unsigned count = 0;
     const auto* infos = hb_buffer_get_glyph_infos(buffer, &count);
