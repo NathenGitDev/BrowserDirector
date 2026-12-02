@@ -140,7 +140,7 @@ DisplayList PaintEngine::build(const layout::LayoutResult& layout,
         const bool italic = (property(style, "font-style", "normal") == "italic" ||
             property(style, "font-style", "normal") == "oblique");
         result.commands.push_back({CommandType::DrawText, fragment.bounds, color,
-                                   fragment.text, size, family, weight, italic});
+                                   fragment.text, size, family, weight, italic, fragment.right_to_left});
     }
     return result;
 }
@@ -152,7 +152,7 @@ void render(const DisplayList& display_list, Painter& painter) {
         else
             painter.draw_text(command.bounds, command.text, command.color,
                               command.font_size, command.font_family,
-                              command.font_weight, command.italic);
+                              command.font_weight, command.italic, command.right_to_left);
     }
 }
 
