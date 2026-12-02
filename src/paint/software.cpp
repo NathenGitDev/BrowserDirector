@@ -111,12 +111,12 @@ void SoftwareSurface::fill_rect(const layout::Rect& rect, Color color) {
 void SoftwareSurface::draw_text(const layout::Rect& rect, const std::string& text,
                                 Color color, double font_size,
                                 const std::string& font_family, int font_weight,
-                                bool italic) {
+                                bool italic, bool right_to_left) {
     if (text.empty() || color.alpha == 0 || !std::isfinite(font_size) ||
         font_size <= 0.0 || !std::isfinite(rect.x) || !std::isfinite(rect.y) ||
         !std::isfinite(rect.width) || !std::isfinite(rect.height)) return;
     const auto run = font::TextShaper::shape(text, font_size, font_family,
-                                              font_weight, italic);
+                                              font_weight, italic, right_to_left);
     const double baseline = rect.y + (rect.height - run.line_height) / 2.0 + run.ascent;
     font::TextShaper::rasterize(run, rect.x, baseline,
         [&](int x, int y, std::uint8_t coverage) {
