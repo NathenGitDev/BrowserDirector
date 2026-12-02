@@ -414,6 +414,18 @@ struct LineBuilder {
     }
 
     void add_bidi_control(const html::Node& node, const std::string& control) {
+        // Whitespace preceding an isolate belongs outside its opening control;
+        // trailing whitespace belongs inside until the closing control.
+        if (pending_space && has_content) {
+            for (std::size_t i = result.text_fragments.size(); i > first_fragment; --i) {
+                const auto& previous = result.text_fragments[i - 1];
+                if (previous.bidi_control || !previous.text_node) continue;
+                const auto& previous_style = style_for(*previous.text_node, styles);
+                cursor_x += shaped_width(" ", previous_style, font_size(previous_style));
+                break;
+            }
+            pending_space = false;
+        }
         result.text_fragments.push_back({&node, control, {cursor_x, y, 0.0, 0.0}, true});
         has_content = true;
     }
