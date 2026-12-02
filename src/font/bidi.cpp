@@ -23,7 +23,7 @@ std::vector<FriBidiChar> decode_utf8(const std::string& input) {
         } else if (lead >= 0xF0 && lead <= 0xF4) {
             count = 4; value = lead & 0x07;
         }
-        bool valid = count == 1 || i + count <= input.size();
+        bool valid = lead <= 0x7F || (count > 1 && i + count <= input.size());
         if (valid) {
             for (std::size_t j = 1; j < count; ++j) {
                 const auto next = static_cast<unsigned char>(input[i + j]);
