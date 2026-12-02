@@ -26,6 +26,7 @@ struct PaintCommand {
     std::string font_family{"sans-serif"};
     int font_weight{400};
     bool italic{false};
+    bool right_to_left{false};
 };
 
 struct DisplayList {
@@ -54,7 +55,7 @@ public:
     virtual void fill_rect(const layout::Rect& rect, Color color) = 0;
     virtual void draw_text(const layout::Rect& rect, const std::string& text,
                            Color color, double font_size, const std::string& font_family,
-                           int font_weight, bool italic) = 0;
+                           int font_weight, bool italic, bool right_to_left = false) = 0;
 };
 
 void render(const DisplayList& display_list, Painter& painter);
