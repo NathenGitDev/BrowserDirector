@@ -22,7 +22,7 @@ add_library(browserdirector_engine
  src/html/tokenizer.cpp src/html/entities.cpp src/html/dom.cpp src/html/parser.cpp
  src/css/tokenizer.cpp src/css/parser.cpp src/css/selector.cpp src/css/cascade.cpp
  src/layout/layout.cpp src/paint/paint.cpp src/paint/software.cpp src/font/text.cpp src/font/bidi.cpp src/xml/parser.cpp
- src/js/script.cpp src/js/lexer.cpp src/network/http.cpp src/resource_loader.cpp)
+ src/js/script.cpp src/js/lexer.cpp src/js/parser.cpp src/network/http.cpp src/resource_loader.cpp)
 target_include_directories(browserdirector_engine PUBLIC include PRIVATE ${FRIBIDI_INCLUDE_DIR})
 target_compile_features(browserdirector_engine PUBLIC cxx_std_20)
 target_link_libraries(browserdirector_engine PRIVATE Freetype::Freetype ${BD_HARFBUZZ_TARGET} ${FRIBIDI_LIBRARY})
@@ -55,7 +55,7 @@ endif()
 
 include(CTest)
 if(BUILD_TESTING)
- foreach(test_name IN ITEMS html_parser html_raw_text html_entity js_script js_lexer xml_parser paint software_paint font_shaping bidi layout_bidi)
+ foreach(test_name IN ITEMS html_parser html_raw_text html_entity js_script js_lexer js_parser xml_parser paint software_paint font_shaping bidi layout_bidi)
   if(test_name STREQUAL "html_parser")
    set(test_source tests/html_parser_tests.cpp)
   elseif(test_name STREQUAL "html_raw_text")
@@ -66,6 +66,8 @@ if(BUILD_TESTING)
    set(test_source tests/js_script_tests.cpp)
   elseif(test_name STREQUAL "js_lexer")
    set(test_source tests/js_lexer_tests.cpp)
+  elseif(test_name STREQUAL "js_parser")
+   set(test_source tests/js_parser_tests.cpp)
   elseif(test_name STREQUAL "xml_parser")
    set(test_source tests/xml_parser_tests.cpp)
   elseif(test_name STREQUAL "paint")
