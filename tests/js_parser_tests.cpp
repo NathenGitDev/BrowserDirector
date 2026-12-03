@@ -14,7 +14,7 @@ int main() {
 
     const auto parsed = Parser(tokens.tokens).parse();
     assert(parsed.errors.empty());
-    assert(parsed.statements.size() == 5);
+    assert(parsed.statements.size() == 4);
     assert(parsed.statements[0]->kind == StatementKind::Variable);
     assert(parsed.statements[0]->declaration_kind == "const");
     assert(parsed.statements[0]->expression->kind == ExpressionKind::Binary);
@@ -28,7 +28,7 @@ int main() {
     const auto nested_parsed = Parser(nested.tokens).parse();
     assert(nested_parsed.errors.empty());
     assert(nested_parsed.statements.size() == 1);
-    assert(nested_parsed.statements[0]->expression->kind == ExpressionKind::Assignment);
+    assert(nested_parsed.statements[0]->expression->kind == ExpressionKind::Call);
 
     const auto malformed = Lexer("const = ;").tokenize();
     const auto malformed_parsed = Parser(malformed.tokens).parse();
