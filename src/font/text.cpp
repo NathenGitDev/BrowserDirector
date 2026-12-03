@@ -62,7 +62,7 @@ std::vector<std::filesystem::path> font_candidates(const std::string& family,
     return paths;
 }
 
-std::filesystem::path resolve_font(const std::string& family, int weight, bool italic, bool right_to_left) {
+std::filesystem::path resolve_font(const std::string& family, int weight, bool italic) {
 #ifndef _WIN32
     if (FcInit()) {
         FcPattern* pattern = FcPatternCreate();
