@@ -348,7 +348,7 @@ struct LineBuilder {
             std::vector<std::size_t> segment_for_codepoint(item_for_codepoint.size(), 0);
             for (std::size_t i = 0; i < item_for_codepoint.size(); ++i) {
                 const auto item = item_for_codepoint[i];
-                const auto level = i < bidi.embedding_levels.size() ? bidi.embedding_levels[i] : 0;
+                const auto level = static_cast<std::uint8_t>(i < bidi.embedding_levels.size() ? bidi.embedding_levels[i] : 0);
                 const bool gap = item >= fragment_count;
                 // Decode once, then preserve each logical codepoint in its run.
                 const std::string& cp_text = codepoints[i];
