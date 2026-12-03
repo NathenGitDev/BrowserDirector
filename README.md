@@ -5,7 +5,7 @@ BrowserDirector is an experimental C++20 browser engine focused on compatibility
 ## Features
 
 - HTML parsing and a lightweight DOM
-- An in-house JavaScript lexer with source locations, literal decoding, comments, and token/resource limits
+- An in-house JavaScript lexer and recursive-descent / Pratt parser with source locations, expression trees, block and control-flow statements, and parser resource limits
 - Strict XML parsing for XML, XHTML, and SVG documents
 - HTTP and HTTPS page loading through optional libcurl
 - CSS parsing, selector matching, cascading, and basic block/inline layout
@@ -53,7 +53,7 @@ To export a local HTML or XML document as a BMP image:
 
 ## Current limitations
 
-BrowserDirector implements a subset of HTML and CSS. JavaScript script elements are discovered, and an original in-house lexer is now implemented; parsing and execution are still under development. No third-party JavaScript runtime is used. The Windows viewer does not yet support decoded images, clickable links, or external stylesheet fetching. Text shaping and glyph rasterization use HarfBuzz and FreeType with installed system fonts. FriBidi resolves paragraph embedding levels and visual run order. Layout splits mixed-direction text into logical-order shaping runs before HarfBuzz shaping, passes each run's resolved direction to HarfBuzz (including RTL punctuation mirroring), supports inherited `direction` and inline `unicode-bidi` embedding, override, isolate, isolate-override, and plaintext controls. Full CSS inline formatting-context behavior, grapheme-aware caret geometry, text selection, and caret navigation are not implemented; the current engine has no editable text-control pipeline.
+BrowserDirector implements a subset of HTML and CSS. JavaScript script elements are discovered; an original in-house lexer and parser now produce syntax trees for a growing JavaScript subset. Runtime values, functions, bytecode or interpretation, and execution are still under development. No third-party JavaScript runtime is used. The Windows viewer does not yet support decoded images, clickable links, or external stylesheet fetching. Text shaping and glyph rasterization use HarfBuzz and FreeType with installed system fonts. FriBidi resolves paragraph embedding levels and visual run order. Layout splits mixed-direction text into logical-order shaping runs before HarfBuzz shaping, passes each run's resolved direction to HarfBuzz (including RTL punctuation mirroring), supports inherited `direction` and inline `unicode-bidi` embedding, override, isolate, isolate-override, and plaintext controls. Full CSS inline formatting-context behavior, grapheme-aware caret geometry, text selection, and caret navigation are not implemented; the current engine has no editable text-control pipeline.
 
 ## License
 
