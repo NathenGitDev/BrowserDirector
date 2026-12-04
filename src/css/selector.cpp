@@ -304,7 +304,7 @@ Specificity single_specificity(std::string_view selector) {
             continue;
         }
         if (ch == '"' || ch == '\'') { quote = ch; continue; }
-        if (ch == '[') { ++brackets; continue; }
+        if (ch == '[') { ++result.classes; ++brackets; continue; }
         if (ch == ']' && brackets > 0) { --brackets; continue; }
         if (ch == '(') { ++parentheses; continue; }
         if (ch == ')' && parentheses > 0) { --parentheses; continue; }
