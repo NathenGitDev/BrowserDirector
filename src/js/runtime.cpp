@@ -286,8 +286,6 @@ Value Runtime::evaluate(const Expression& expression,
     case ExpressionKind::Call:
         report(expression.start, "Function calls are not implemented yet");
         return {};
-    case ExpressionKind::Index:
-        break;
     }
     return {};
 }
