@@ -22,7 +22,7 @@ struct Expression {
 };
 
 enum class StatementKind {
-    Empty, Expression, Variable, Block, If, While, Return
+    Empty, Expression, Variable, Block, If, While, Function, Return
 };
 
 struct Statement {
@@ -30,6 +30,7 @@ struct Statement {
     SourcePosition start;
     std::string declaration_kind;
     std::string name;
+    std::vector<std::string> parameters;
     std::unique_ptr<Expression> expression;
     std::unique_ptr<Statement> body;
     std::unique_ptr<Statement> alternate;
