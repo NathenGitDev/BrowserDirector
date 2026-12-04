@@ -296,7 +296,7 @@ Value Runtime::evaluate(const Expression& expression,
         const auto next = Value(previous.to_number() +
             (expression.value == "++" ? 1.0 : -1.0));
         if (!assign(environment, name, next)) report(expression.start, "Unknown variable: " + name);
-        return next;
+        return previous;
     }
     case ExpressionKind::Assignment: {
         if (expression.children.size() != 2) {
@@ -321,7 +321,12 @@ Value Runtime::evaluate(const Expression& expression,
         Value value = right;
         if (expression.value != "=") {
             const auto op = expression.value.substr(0, expression.value.size() - 1);
-            if (op == "+") value = Value(previous.to_number() + right.to_number());
+            if (op == "+") {
+                if (std::holds_alternative<std::string>(previous.storage()) ||
+                    std::holds_alternative<std::string>(right.storage()))
+                    value = Value(previous.to_string() + right.to_string());
+                else value = Value(previous.to_number() + right.to_number());
+            }
             else if (op == "-") value = Value(previous.to_number() - right.to_number());
             else if (op == "*") value = Value(previous.to_number() * right.to_number());
             else if (op == "/") value = Value(previous.to_number() / right.to_number());
