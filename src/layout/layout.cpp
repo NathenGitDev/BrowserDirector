@@ -118,7 +118,9 @@ std::vector<std::string> utf8_glyphs(const std::string& value) {
     return result;
 }
 
-double font_size(const css::ComputedStyle& style);\n\nEdges edge_values(const css::ComputedStyle& style, const std::string& property, double reference) {
+double font_size(const css::ComputedStyle& style);
+
+Edges edge_values(const css::ComputedStyle& style, const std::string& property, double reference) {
     Edges result;
     const auto found = style.find(property);
     if (found != style.end()) {
