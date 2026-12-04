@@ -34,7 +34,7 @@ double number(const std::string& value, double fallback = 0.0) {
     return *end == '\0' ? parsed : fallback;
 }
 
-double length(const std::string& value, double reference, double fallback = 0.0) {
+double length(const std::string& value, double reference, double fallback = 0.0, double em_size = 16.0) {
     const auto text = trim(value);
     if (text.empty() || text == "auto") return fallback;
     if (text.back() == '%') {
@@ -42,8 +42,25 @@ double length(const std::string& value, double reference, double fallback = 0.0)
             std::numeric_limits<double>::quiet_NaN());
         return std::isfinite(percentage) ? reference * percentage / 100.0 : fallback;
     }
+    const auto unit_value = [&](std::size_t suffix) {
+        return number(text.substr(0, text.size() - suffix), fallback);
+    };
     if (text.size() >= 2 && text.substr(text.size() - 2) == "px")
-        return number(text.substr(0, text.size() - 2), fallback);
+        return unit_value(2);
+    if (text.size() >= 2 && text.substr(text.size() - 2) == "em")
+        return unit_value(2) * em_size;
+    if (text.size() >= 3 && text.substr(text.size() - 3) == "rem")
+        return unit_value(3) * 16.0;
+    if (text.size() >= 2 && text.substr(text.size() - 2) == "pt")
+        return unit_value(2) * (96.0 / 72.0);
+    if (text.size() >= 2 && text.substr(text.size() - 2) == "pc")
+        return unit_value(2) * 16.0;
+    if (text.size() >= 2 && text.substr(text.size() - 2) == "in")
+        return unit_value(2) * 96.0;
+    if (text.size() >= 2 && text.substr(text.size() - 2) == "cm")
+        return unit_value(2) * (96.0 / 2.54);
+    if (text.size() >= 2 && text.substr(text.size() - 2) == "mm")
+        return unit_value(2) * (96.0 / 25.4);
     const double unitless = number(text, fallback);
     return unitless == 0.0 ? 0.0 : fallback;
 }
@@ -101,14 +118,14 @@ std::vector<std::string> utf8_glyphs(const std::string& value) {
     return result;
 }
 
-Edges edge_values(const css::ComputedStyle& style, const std::string& property, double reference) {
+double font_size(const css::ComputedStyle& style);\n\nEdges edge_values(const css::ComputedStyle& style, const std::string& property, double reference) {
     Edges result;
     const auto found = style.find(property);
     if (found != style.end()) {
         const auto parts = words(found->second);
         if (!parts.empty() && parts.size() <= 4) {
             std::vector<double> values;
-            for (const auto& part : parts) values.push_back(length(part, reference));
+            for (const auto& part : parts) values.push_back(length(part, reference, 0.0, font_size(style)));
             if (values.size() == 1) result = {values[0], values[0], values[0], values[0]};
             else if (values.size() == 2) result = {values[0], values[1], values[0], values[1]};
             else if (values.size() == 3) result = {values[0], values[1], values[2], values[1]};
@@ -119,17 +136,17 @@ Edges edge_values(const css::ComputedStyle& style, const std::string& property, 
     const auto right = style.find(property + "-right");
     const auto bottom = style.find(property + "-bottom");
     const auto left = style.find(property + "-left");
-    if (top != style.end()) result.top = length(top->second, reference);
-    if (right != style.end()) result.right = length(right->second, reference);
-    if (bottom != style.end()) result.bottom = length(bottom->second, reference);
-    if (left != style.end()) result.left = length(left->second, reference);
+    if (top != style.end()) result.top = length(top->second, reference, 0.0, font_size(style));
+    if (right != style.end()) result.right = length(right->second, reference, 0.0, font_size(style));
+    if (bottom != style.end()) result.bottom = length(bottom->second, reference, 0.0, font_size(style));
+    if (left != style.end()) result.left = length(left->second, reference, 0.0, font_size(style));
     return result;
 }
 
 double side_value(const css::ComputedStyle& style, const std::string& property,
                   const std::string& side, double reference, double fallback) {
     const auto found = style.find(property + "-" + side);
-    return found == style.end() ? fallback : length(found->second, reference, fallback);
+    return found == style.end() ? fallback : length(found->second, reference, fallback, font_size(style));
 }
 
 bool margin_is_auto(const css::ComputedStyle& style, const std::string& side) {
@@ -157,7 +174,7 @@ double constrained_size(double value, const css::ComputedStyle& style,
         const auto found = style.find(property);
         if (found == style.end() || found->second == "none" || found->second == "auto")
             return fallback;
-        double resolved = length(found->second, reference, fallback);
+        double resolved = length(found->second, reference, fallback, font_size(style));
         if (border_box && std::isfinite(resolved)) resolved = std::max(0.0, resolved - extras);
         return resolved;
     };
@@ -174,7 +191,7 @@ Edges border_values(const css::ComputedStyle& style, double reference) {
         for (const auto& part : words(shorthand->second)) {
             if (part.find("px") != std::string::npos ||
                 (!part.empty() && std::isdigit(static_cast<unsigned char>(part[0])))) {
-                const double all = length(part, reference);
+                const double all = length(part, reference, 0.0, font_size(style));
                 result = {all, all, all, all};
                 break;
             }
@@ -264,7 +281,7 @@ double line_height(const css::ComputedStyle& style, double size) {
     const auto value = trim(found->second);
     double resolved = std::numeric_limits<double>::quiet_NaN();
     if (value.size() >= 2 && value.substr(value.size() - 2) == "px")
-        resolved = length(value, size, std::numeric_limits<double>::quiet_NaN());
+        resolved = length(value, size, std::numeric_limits<double>::quiet_NaN(), size);
     else if (!value.empty() && value.back() == '%')
         resolved = length(value, size, std::numeric_limits<double>::quiet_NaN());
     else {
@@ -595,7 +612,7 @@ double layout_node(const html::Node& node, double x, double y, double available_
     const double horizontal_box_extras = padding.left + padding.right + border.left + border.right;
     double content_width = auto_width
         ? std::max(0.0, available_width - margin.left - margin.right - horizontal_box_extras)
-        : std::max(0.0, length(width_it->second, available_width));
+        : std::max(0.0, length(width_it->second, available_width, 0.0, font_size(style)));
     if (!auto_width && border_box_sizing)
         content_width = std::max(0.0, content_width - horizontal_box_extras);
     const double unconstrained_width = content_width;
@@ -676,7 +693,7 @@ double layout_node(const html::Node& node, double x, double y, double available_
     const auto height_it = style.find("height");
     if (height_it != style.end() && trim(height_it->second) != "auto" &&
         height_it->second.find('%') == std::string::npos) {
-        double specified_height = length(height_it->second, 0.0, content_height);
+        double specified_height = length(height_it->second, 0.0, content_height, font_size(style));
         if (border_box_sizing)
             specified_height = std::max(0.0, specified_height - padding.top - padding.bottom -
                 border.top - border.bottom);
