@@ -103,7 +103,10 @@ std::unique_ptr<Statement> Parser::parse_variable_statement(bool consume_semicol
         return statement;
     }
     statement->name = consume().lexeme;
-    if (match("=")) statement->expression = parse_expression(2);
+    const bool has_initializer = match("=");
+    if (has_initializer) statement->expression = parse_expression(2);
+    else if (statement->declaration_kind == "const")
+        error("A const declaration requires an initializer");
     if (consume_semicolon) match(";");
     return statement;
 }
@@ -238,8 +241,11 @@ std::unique_ptr<Expression> Parser::parse_prefix() {
             return make_expression(ExpressionKind::Boolean, token);
         if (token.lexeme == "null") return make_expression(ExpressionKind::Null, token);
         if (token.lexeme == "typeof" || token.lexeme == "void" ||
-            token.lexeme == "delete" || token.lexeme == "new")
-            return make_expression(ExpressionKind::Unary, token);
+            token.lexeme == "delete" || token.lexeme == "new") {
+            auto expression = make_expression(ExpressionKind::Unary, token);
+            if (expression) expression->children.push_back(parse_expression(11));
+            return expression;
+        }
     }
     if (token.lexeme == "!" || token.lexeme == "~" || token.lexeme == "+" ||
         token.lexeme == "-" || token.lexeme == "++" || token.lexeme == "--") {
