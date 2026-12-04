@@ -47,10 +47,10 @@ double length(const std::string& value, double reference, double fallback = 0.0,
     };
     if (text.size() >= 2 && text.substr(text.size() - 2) == "px")
         return unit_value(2);
-    if (text.size() >= 2 && text.substr(text.size() - 2) == "em")
-        return unit_value(2) * em_size;
     if (text.size() >= 3 && text.substr(text.size() - 3) == "rem")
         return unit_value(3) * 16.0;
+    if (text.size() >= 2 && text.substr(text.size() - 2) == "em")
+        return unit_value(2) * em_size;
     if (text.size() >= 2 && text.substr(text.size() - 2) == "pt")
         return unit_value(2) * (96.0 / 72.0);
     if (text.size() >= 2 && text.substr(text.size() - 2) == "pc")
