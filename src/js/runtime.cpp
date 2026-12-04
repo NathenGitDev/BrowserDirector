@@ -298,26 +298,47 @@ Value Runtime::evaluate(const Expression& expression,
         return next;
     }
     case ExpressionKind::Assignment: {
-        if (expression.children.size() != 2 ||
-            expression.children[0]->kind != ExpressionKind::Identifier) {
-            report(expression.start, "Assignment target must be an identifier");
+        if (expression.children.size() != 2) {
+            report(expression.start, "Assignment expression is malformed");
             return {};
         }
-        const auto& name = expression.children[0]->value;
+        const auto& target = *expression.children[0];
+        Value previous;
+        if (target.kind == ExpressionKind::Identifier)
+            previous = lookup(environment, target.value);
+        else if (target.kind == ExpressionKind::Member && !target.children.empty())
+            previous = evaluate(*target.children[0], environment).get(target.value);
+        else if (target.kind == ExpressionKind::Index && target.children.size() == 2)
+            previous = evaluate(*target.children[0], environment).get(
+                evaluate(*target.children[1], environment).to_string());
+        else {
+            report(expression.start, "Assignment target is not supported");
+            return {};
+        }
+
         const auto right = child(1);
         Value value = right;
         if (expression.value != "=") {
-            const auto left = lookup(environment, name);
             const auto op = expression.value.substr(0, expression.value.size() - 1);
-            if (op == "+") value = Value(left.to_number() + right.to_number());
-            else if (op == "-") value = Value(left.to_number() - right.to_number());
-            else if (op == "*") value = Value(left.to_number() * right.to_number());
-            else if (op == "/") value = Value(left.to_number() / right.to_number());
-            else if (op == "%") value = Value(std::fmod(left.to_number(), right.to_number()));
+            if (op == "+") value = Value(previous.to_number() + right.to_number());
+            else if (op == "-") value = Value(previous.to_number() - right.to_number());
+            else if (op == "*") value = Value(previous.to_number() * right.to_number());
+            else if (op == "/") value = Value(previous.to_number() / right.to_number());
+            else if (op == "%") value = Value(std::fmod(previous.to_number(), right.to_number()));
             else { report(expression.start, "Assignment operator is not supported"); return {}; }
         }
-        if (!assign(environment, name, value))
-            environment->values[name] = value;
+
+        if (target.kind == ExpressionKind::Identifier) {
+            if (!assign(environment, target.value, value))
+                environment->values[target.value] = value;
+        } else if (target.kind == ExpressionKind::Member) {
+            auto object = evaluate(*target.children[0], environment);
+            object.set(target.value, value);
+        } else {
+            auto object = evaluate(*target.children[0], environment);
+            const auto key = evaluate(*target.children[1], environment).to_string();
+            object.set(key, value);
+        }
         return value;
     }
     case ExpressionKind::Binary: {
