@@ -174,8 +174,22 @@ void Value::set(const std::string& key, Value value) {
     }
 }
 
-Runtime::Runtime(RuntimeOptions options)
-    : options_(options), global_(std::make_shared<Environment>()) {}
+Runtime::Runtime(RuntimeOptions options) : options_(options) {
+    global_ = std::make_shared<Environment>();
+    environments_.push_back(global_);
+}
+
+std::shared_ptr<Runtime::Environment> Runtime::create_environment(
+    std::shared_ptr<Environment> parent) {
+    if (environments_.size() >= options_.maximum_environments) {
+        report({}, "Maximum runtime environment count exceeded");
+        return {};
+    }
+    auto environment = std::make_shared<Environment>();
+    environment->parent = std::move(parent);
+    environments_.push_back(environment);
+    return environment;
+}
 
 void Runtime::report(SourcePosition position, std::string message) {
     result_.errors.push_back({position, std::move(message)});
@@ -381,8 +395,8 @@ Runtime::Flow Runtime::execute_statement(
         return {value, false};
     }
     case StatementKind::Block: {
-        auto block = std::make_shared<Environment>();
-        block->parent = environment;
+        auto block = create_environment(environment);
+        if (!block) return {};
         Value last;
         for (const auto& child : statement.statements) {
             if (!child) continue;
@@ -416,7 +430,7 @@ Runtime::Flow Runtime::execute_statement(
     case StatementKind::Function: {
         auto body_copy = clone_statement(statement.body.get());
         auto body = std::shared_ptr<Statement>(body_copy.release());
-        const auto closure = environment;
+        const std::weak_ptr<Environment> closure = environment;
         const auto parameters = statement.parameters;
         const auto function_start = statement.start;
         auto function = Value::function(
@@ -425,9 +439,14 @@ Runtime::Flow Runtime::execute_statement(
                     report(function_start, "Maximum function call depth exceeded");
                     return Value{};
                 }
+                const auto captured_environment = closure.lock();
+                if (!captured_environment) {
+                    report(function_start, "Function's lexical environment is unavailable");
+                    return Value{};
+                }
                 ++call_depth_;
-                auto call_environment = std::make_shared<Environment>();
-                call_environment->parent = closure;
+                auto call_environment = create_environment(captured_environment);
+                if (!call_environment) { --call_depth_; return Value{}; }
                 for (std::size_t i = 0; i < parameters.size(); ++i)
                     call_environment->values[parameters[i]] =
                         i < arguments.size() ? arguments[i] : Value{};
