@@ -45,6 +45,22 @@ int main() {
     assert(numeric_runtime.global("kind").to_string() == "number");
     assert(numeric_runtime.global("increment").to_number() == 2.0);
 
+    const auto functions = Lexer(
+        "function add(a, b) { return a + b; } "
+        "function makeAdder(x) { function inner(y) { return x + y; } return inner; } "
+        "function factorial(n) { if (n <= 1) return 1; return n * factorial(n - 1); } "
+        "let sum = add(4, 5); let plusFive = makeAdder(5); "
+        "let closed = plusFive(8); let factorialResult = factorial(5);").tokenize();
+    assert(functions.errors.empty());
+    const auto function_program = Parser(functions.tokens).parse();
+    assert(function_program.errors.empty());
+    Runtime function_runtime;
+    const auto function_result = function_runtime.execute(function_program);
+    assert(function_result.errors.empty());
+    assert(function_runtime.global("sum").to_number() == 9.0);
+    assert(function_runtime.global("closed").to_number() == 13.0);
+    assert(function_runtime.global("factorialResult").to_number() == 120.0);
+
     const auto invalid_const = Lexer("const missing;").tokenize();
     const auto invalid_const_program = Parser(invalid_const.tokens).parse();
     assert(!invalid_const_program.errors.empty());
