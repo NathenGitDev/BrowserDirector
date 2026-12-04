@@ -12,7 +12,8 @@ int main() {
         "while (i <= 5) { total += i; i++; } "
         "if (total === 15) { total = total * 2; } "
         "let message = 'total=' + total; "
-        "let values = [4, 8, 12]; let record = {answer: total};").tokenize();
+        "let values = [4, 8, 12]; let record = {answer: total}; "
+        "record.answer = total + 2; values[0] = 99;").tokenize();
     assert(source.errors.empty());
     const auto program = Parser(source.tokens).parse();
     assert(program.errors.empty());
@@ -24,7 +25,8 @@ int main() {
     assert(runtime.global("i").to_number() == 6.0);
     assert(runtime.global("message").to_string() == "total=30");
     assert(runtime.global("values").get("1").to_number() == 8.0);
-    assert(runtime.global("record").get("answer").to_number() == 30.0);
+    assert(runtime.global("record").get("answer").to_number() == 32.0);
+    assert(runtime.global("values").get("0").to_number() == 99.0);
 
     const auto conditional = Lexer("let chosen = true ? 7 : 9;").tokenize();
     const auto conditional_program = Parser(conditional.tokens).parse();
