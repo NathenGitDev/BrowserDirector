@@ -1,7 +1,7 @@
 #include "browserdirector/css/selector.hpp"
 
 #include <algorithm>
-#include <cctype>
+#include <cctype>\n#include <cstdlib>\n#include <tuple>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -319,6 +319,19 @@ Specificity single_specificity(std::string_view selector) {
 Specificity selector_specificity(std::string_view selector) {
     Specificity best;
     for (const auto& group : split_groups(selector)) {
+        const auto current = single_specificity(group);
+        if (std::tie(current.ids, current.classes, current.types) >
+            std::tie(best.ids, best.classes, best.types)) best = current;
+    }
+    return best;
+}
+
+Specificity matching_selector_specificity(const html::Node& node, std::string_view selector) {
+    Specificity best;
+    for (const auto& group : split_groups(selector)) {
+        const auto parts = split_chain(group);
+        if (parts.empty() || !match_chain(node, parts, static_cast<int>(parts.size()) - 1))
+            continue;
         const auto current = single_specificity(group);
         if (std::tie(current.ids, current.classes, current.types) >
             std::tie(best.ids, best.classes, best.types)) best = current;
