@@ -31,6 +31,33 @@ double parse_number_literal(const std::string& source) {
         ? value : std::numeric_limits<double>::quiet_NaN();
 }
 
+std::unique_ptr<Expression> clone_expression(const Expression* source) {
+    if (!source) return {};
+    auto copy = std::make_unique<Expression>();
+    copy->kind = source->kind;
+    copy->start = source->start;
+    copy->value = source->value;
+    for (const auto& child : source->children)
+        copy->children.push_back(clone_expression(child.get()));
+    return copy;
+}
+
+std::unique_ptr<Statement> clone_statement(const Statement* source) {
+    if (!source) return {};
+    auto copy = std::make_unique<Statement>();
+    copy->kind = source->kind;
+    copy->start = source->start;
+    copy->declaration_kind = source->declaration_kind;
+    copy->name = source->name;
+    copy->parameters = source->parameters;
+    copy->expression = clone_expression(source->expression.get());
+    copy->body = clone_statement(source->body.get());
+    copy->alternate = clone_statement(source->alternate.get());
+    for (const auto& child : source->statements)
+        copy->statements.push_back(clone_statement(child.get()));
+    return copy;
+}
+
 bool strict_equal(const Value& left, const Value& right) {
     if (left.storage().index() != right.storage().index()) return false;
     if (const auto* value = std::get_if<bool>(&left.storage()))
@@ -97,6 +124,18 @@ std::string Value::to_string() const {
 
 Value Value::array() { return Value(std::make_shared<ArrayValue>()); }
 Value Value::object() { return Value(std::make_shared<ObjectValue>()); }
+Value Value::function(std::function<Value(const std::vector<Value>&)> callback) {
+    auto function = std::make_shared<FunctionValue>();
+    function->callback = std::move(callback);
+    return Value(std::move(function));
+}
+bool Value::is_function() const {
+    return std::holds_alternative<std::shared_ptr<FunctionValue>>(data_);
+}
+Value Value::call(const std::vector<Value>& arguments) const {
+    const auto* function = std::get_if<std::shared_ptr<FunctionValue>>(&data_);
+    return function && (*function)->callback ? (*function)->callback(arguments) : Value{};
+}
 
 Value Value::get(const std::string& key) const {
     if (const auto* object = std::get_if<std::shared_ptr<ObjectValue>>(&data_)) {
@@ -311,9 +350,19 @@ Value Runtime::evaluate(const Expression& expression,
     }
     case ExpressionKind::Conditional:
         return child(0).truthy() ? child(1) : child(2);
-    case ExpressionKind::Call:
-        report(expression.start, "Function calls are not implemented yet");
-        return {};
+    case ExpressionKind::Call: {
+        if (expression.children.empty()) return {};
+        const auto callee = evaluate(*expression.children.front(), environment);
+        if (!callee.is_function()) {
+            report(expression.start, "Value is not callable");
+            return {};
+        }
+        std::vector<Value> arguments;
+        arguments.reserve(expression.children.size() - 1);
+        for (std::size_t i = 1; i < expression.children.size(); ++i)
+            arguments.push_back(evaluate(*expression.children[i], environment));
+        return callee.call(arguments);
+    }
     }
     return {};
 }
@@ -364,6 +413,32 @@ Runtime::Flow Runtime::execute_statement(
         }
         return {last, false};
     }
+    case StatementKind::Function: {
+        auto body_copy = clone_statement(statement.body.get());
+        auto body = std::shared_ptr<Statement>(body_copy.release());
+        const auto closure = environment;
+        const auto parameters = statement.parameters;
+        const auto function_start = statement.start;
+        auto function = Value::function(
+            [this, body, closure, parameters, function_start](const std::vector<Value>& arguments) {
+                if (call_depth_ >= options_.maximum_call_depth) {
+                    report(function_start, "Maximum function call depth exceeded");
+                    return Value{};
+                }
+                ++call_depth_;
+                auto call_environment = std::make_shared<Environment>();
+                call_environment->parent = closure;
+                for (std::size_t i = 0; i < parameters.size(); ++i)
+                    call_environment->values[parameters[i]] =
+                        i < arguments.size() ? arguments[i] : Value{};
+                const auto flow = body
+                    ? execute_statement(*body, call_environment) : Flow{};
+                --call_depth_;
+                return flow.returned ? flow.value : Value{};
+            });
+        environment->values[statement.name] = function;
+        return {function, false};
+    }
     case StatementKind::Return:
         return {statement.expression ? evaluate(*statement.expression, environment) : Value{}, true};
     }
@@ -373,6 +448,7 @@ Runtime::Flow Runtime::execute_statement(
 ExecutionResult Runtime::execute(const ParseResult& program) {
     result_ = {};
     loop_iterations_ = 0;
+    call_depth_ = 0;
     for (const auto& statement : program.statements) {
         if (!statement) continue;
         auto flow = execute_statement(*statement, global_);
