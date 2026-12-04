@@ -1,7 +1,9 @@
 #include "browserdirector/css/selector.hpp"
 
 #include <algorithm>
-#include <cctype>\n#include <cstdlib>\n#include <tuple>
+#include <cctype>
+#include <cstdlib>
+#include <tuple>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -90,7 +92,8 @@ bool has_class(const html::Node& node, const std::string& name) {
     while (position < classes.size()) {
         while (position < classes.size() &&
             std::isspace(static_cast<unsigned char>(classes[position]))) ++position;
-        const auto end = classes.find_first_of(" \t\r\n", position);
+        const auto end = classes.find_first_of(" \t\r
+", position);
         if (classes.substr(position, end == std::string::npos
                 ? classes.size() - position : end - position) == name) return true;
         if (end == std::string::npos) break;
@@ -166,7 +169,8 @@ bool attribute_match(const html::Node& node, std::string_view expression) {
         std::size_t p = 0;
         while (p < actual.size()) {
             while (p < actual.size() && std::isspace(static_cast<unsigned char>(actual[p]))) ++p;
-            const auto e = actual.find_first_of(" \t\r\n", p);
+            const auto e = actual.find_first_of(" \t\r
+", p);
             if (actual.substr(p, e == std::string::npos ? actual.size() - p : e - p) == expected)
                 return !expected.empty();
             if (e == std::string::npos) break;
