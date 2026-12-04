@@ -68,7 +68,7 @@ void walk(const html::Node& node,const std::vector<StyleSheet>& sheets,const Com
   struct Winner{Specificity spec;std::size_t order;bool important;std::string value;};std::unordered_map<std::string,Winner> winners;
   std::size_t order=0;
   auto apply=[&](const std::string& key,const std::string& value,bool important,Specificity spec,std::size_t source_order){auto it=winners.find(key);auto candidate=std::tuple{important,spec.ids,spec.classes,spec.types,source_order};if(it==winners.end()||candidate>std::tuple{it->second.important,it->second.spec.ids,it->second.spec.classes,it->second.spec.types,it->second.order})winners[key]={spec,source_order,important,value};};
-  for(const auto& sheet:sheets)for(const auto& rule:sheet.rules){if(matches_selector(node,rule.selector)){auto spec=selector_specificity(rule.selector);for(const auto& d:rule.declarations)apply(d.property,d.value,d.important,spec,order);}++order;}
+  for(const auto& sheet:sheets)for(const auto& rule:sheet.rules){if(matches_selector(node,rule.selector)){auto spec=matching_selector_specificity(node,rule.selector);for(const auto& d:rule.declarations)apply(d.property,d.value,d.important,spec,order);}++order;}
   for(const auto& [key,w]:winners)style[key]=w.value;
   const auto inline_style=node.attribute("style");std::size_t p=0;
   while(p<inline_style.size()){auto e=inline_style.find(';',p);if(e==std::string::npos)e=inline_style.size();auto c=inline_style.find(':',p);if(c<e){auto key=trim(inline_style.substr(p,c-p));auto value=trim(inline_style.substr(c+1,e-c-1));bool important=false;auto bang=value.rfind("!important");if(bang!=std::string::npos){important=true;value=trim(value.substr(0,bang));}if(!key.empty()&&!value.empty())apply(key,value,important,{1000,0,0},order+1);}p=e+1;}
