@@ -33,6 +33,22 @@ int main() {
     conditional_runtime.execute(conditional_program);
     assert(conditional_runtime.global("chosen").to_number() == 7.0);
 
+    const auto numeric_and_typeof = Lexer(
+        "let radix = 0x2a + 0b10 + 0o10; "
+        "let kind = typeof radix; let increment = 1; ++increment;").tokenize();
+    const auto numeric_program = Parser(numeric_and_typeof.tokens).parse();
+    assert(numeric_program.errors.empty());
+    Runtime numeric_runtime;
+    const auto numeric_result = numeric_runtime.execute(numeric_program);
+    assert(numeric_result.errors.empty());
+    assert(numeric_runtime.global("radix").to_number() == 60.0);
+    assert(numeric_runtime.global("kind").to_string() == "number");
+    assert(numeric_runtime.global("increment").to_number() == 2.0);
+
+    const auto invalid_const = Lexer("const missing;").tokenize();
+    const auto invalid_const_program = Parser(invalid_const.tokens).parse();
+    assert(!invalid_const_program.errors.empty());
+
     const auto unsafe_loop = Lexer("while (true) {}").tokenize();
     const auto unsafe_program = Parser(unsafe_loop.tokens).parse();
     Runtime bounded({.maximum_loop_iterations = 8});
