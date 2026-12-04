@@ -233,7 +233,8 @@ Value Runtime::evaluate(const Expression& expression,
     case ExpressionKind::Array: {
         auto array = Value::array();
         for (const auto& item : expression.children)
-            array.set(std::to_string(array.get("length").to_number()),
+            array.set(std::to_string(static_cast<std::size_t>(
+                          array.get("length").to_number())),
                       evaluate(*item, environment));
         return array;
     }
