@@ -65,6 +65,8 @@ void close_implied_elements(std::vector<Node*>& stack, std::string_view incoming
         }
     }
 }
+} // namespace
+
 Parser::Parser(ParseOptions options) : options_(options) {}
 std::unique_ptr<Node> Parser::parse(std::string_view source) const {
     auto document = std::make_unique<Node>();
