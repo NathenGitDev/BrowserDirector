@@ -58,6 +58,7 @@ struct FunctionValue { std::function<Value(const std::vector<Value>&)> callback;
 
 struct RuntimeOptions {
     std::size_t maximum_loop_iterations{100'000};
+    std::size_t maximum_environments{100'000};
     std::size_t maximum_call_depth{256};
 };
 
@@ -98,9 +99,12 @@ private:
     bool assign(const std::shared_ptr<Environment>& environment,
                 const std::string& name, Value value);
     void report(SourcePosition position, std::string message);
+    [[nodiscard]] std::shared_ptr<Environment> create_environment(
+        std::shared_ptr<Environment> parent = {});
 
     RuntimeOptions options_;
     std::shared_ptr<Environment> global_;
+    std::vector<std::shared_ptr<Environment>> environments_;
     ExecutionResult result_;
     std::size_t loop_iterations_{0};
     std::size_t call_depth_{0};
