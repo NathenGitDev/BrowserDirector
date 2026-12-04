@@ -46,17 +46,27 @@ void close_implied_elements(std::vector<Node*>& stack, std::string_view incoming
         bool in_scope = true;
         if (candidate->name == "li") {
             in_scope = false;
-            for (std::size_t j = i - 1; j > 0; --j) {
-                const auto& name = stack[j - 1]->name;
-                if (name == "ul" || name == "ol") { in_scope = true; break; }
-                if (name == "html") break;
+            bool nested_list_scope = false;
+            for (std::size_t j = i; j < stack.size(); ++j)
+                if (stack[j]->name == "ul" || stack[j]->name == "ol") nested_list_scope = true;
+            if (!nested_list_scope) {
+                for (std::size_t j = i - 1; j > 0; --j) {
+                    const auto& name = stack[j - 1]->name;
+                    if (name == "ul" || name == "ol") { in_scope = true; break; }
+                    if (name == "html") break;
+                }
             }
         } else if (candidate->name == "dt" || candidate->name == "dd") {
             in_scope = false;
-            for (std::size_t j = i - 1; j > 0; --j) {
-                const auto& name = stack[j - 1]->name;
-                if (name == "dl") { in_scope = true; break; }
-                if (name == "html") break;
+            bool nested_description_scope = false;
+            for (std::size_t j = i; j < stack.size(); ++j)
+                if (stack[j]->name == "dl") nested_description_scope = true;
+            if (!nested_description_scope) {
+                for (std::size_t j = i - 1; j > 0; --j) {
+                    const auto& name = stack[j - 1]->name;
+                    if (name == "dl") { in_scope = true; break; }
+                    if (name == "html") break;
+                }
             }
         }
         if (in_scope) {
