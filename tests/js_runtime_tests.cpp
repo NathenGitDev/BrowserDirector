@@ -47,6 +47,18 @@ int main() {
     assert(numeric_runtime.global("kind").to_string() == "number");
     assert(numeric_runtime.global("increment").to_number() == 2.0);
 
+    const auto updates = Lexer(
+        "let count = 2; let prior = count++; "
+        "let greeting = 'hello'; greeting += '!';").tokenize();
+    const auto updates_program = Parser(updates.tokens).parse();
+    assert(updates_program.errors.empty());
+    Runtime updates_runtime;
+    const auto updates_result = updates_runtime.execute(updates_program);
+    assert(updates_result.errors.empty());
+    assert(updates_runtime.global("prior").to_number() == 2.0);
+    assert(updates_runtime.global("count").to_number() == 3.0);
+    assert(updates_runtime.global("greeting").to_string() == "hello!");
+
     const auto functions = Lexer(
         "function add(a, b) { return a + b; } "
         "function makeAdder(x) { function inner(y) { return x + y; } return inner; } "
