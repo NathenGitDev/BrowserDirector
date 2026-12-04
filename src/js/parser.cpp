@@ -123,6 +123,31 @@ std::unique_ptr<Statement> Parser::parse_statement() {
         (peek().lexeme == "let" || peek().lexeme == "const" || peek().lexeme == "var"))
         return parse_variable_statement();
 
+    if (match_keyword("function")) {
+        const auto start = tokens_[index_ - 1];
+        auto statement = std::make_unique<Statement>();
+        statement->kind = StatementKind::Function;
+        statement->start = start.start;
+        if (peek().kind != TokenKind::Identifier) {
+            error("Expected function name");
+            return statement;
+        }
+        statement->name = consume().lexeme;
+        expect("(", "Expected '(' after function name");
+        while (!at_end() && peek().lexeme != ")") {
+            if (peek().kind != TokenKind::Identifier) {
+                error("Expected parameter name");
+                break;
+            }
+            statement->parameters.push_back(consume().lexeme);
+            if (!match(",")) break;
+        }
+        expect(")", "Expected ')' after function parameters");
+        if (peek().lexeme == "{") statement->body = parse_block();
+        else error("Expected function body");
+        return statement;
+    }
+
     if (match_keyword("if")) {
         const auto start = tokens_[index_ - 1];
         auto statement = std::make_unique<Statement>();
