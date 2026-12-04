@@ -24,14 +24,46 @@ bool closes_on_start(std::string_view current, std::string_view incoming) {
     }
     if (current == "li") return incoming == "li";
     if (current == "dt" || current == "dd") return incoming == "dt" || incoming == "dd";
-    if (current == "option") return incoming == "option";
-    if (current == "tr") return incoming == "tr";
-    if (current == "td" || current == "th") return incoming == "td" || incoming == "th";
+    if (current == "option") return incoming == "option" || incoming == "optgroup";
+    if (current == "optgroup") return incoming == "optgroup";
+    if (current == "tr") return incoming == "tr" || incoming == "tbody" ||
+        incoming == "thead" || incoming == "tfoot";
+    if (current == "td" || current == "th") return incoming == "td" || incoming == "th" ||
+        incoming == "tr" || incoming == "tbody" || incoming == "thead" || incoming == "tfoot";
+    if (current == "thead" || current == "tbody" || current == "tfoot")
+        return incoming == "tbody" || incoming == "thead" || incoming == "tfoot";
     if (current.size() == 2 && current[0] == 'h' && current[1] >= '1' && current[1] <= '6')
         return incoming.size() == 2 && incoming[0] == 'h' &&
             incoming[1] >= '1' && incoming[1] <= '6';
     return false;
 }
+
+void close_implied_elements(std::vector<Node*>& stack, std::string_view incoming) {
+    if (stack.size() <= 1) return;
+    for (std::size_t i = stack.size(); i > 1; --i) {
+        Node* candidate = stack[i - 1];
+        if (!closes_on_start(candidate->name, incoming)) continue;
+        bool in_scope = true;
+        if (candidate->name == "li") {
+            in_scope = false;
+            for (std::size_t j = i - 1; j > 0; --j) {
+                const auto& name = stack[j - 1]->name;
+                if (name == "ul" || name == "ol") { in_scope = true; break; }
+                if (name == "div" || name == "body" || name == "html") break;
+            }
+        } else if (candidate->name == "dt" || candidate->name == "dd") {
+            in_scope = false;
+            for (std::size_t j = i - 1; j > 0; --j) {
+                const auto& name = stack[j - 1]->name;
+                if (name == "dl") { in_scope = true; break; }
+                if (name == "div" || name == "body" || name == "html") break;
+            }
+        }
+        if (in_scope) {
+            stack.resize(i - 1);
+            return;
+        }
+    }
 }
 Parser::Parser(ParseOptions options) : options_(options) {}
 std::unique_ptr<Node> Parser::parse(std::string_view source) const {
@@ -62,7 +94,7 @@ std::unique_ptr<Node> Parser::parse(std::string_view source) const {
             continue;
         }
         if (token.type != TokenType::StartTag || token.name.empty()) continue;
-        if (closes_on_start(stack.back()->name, token.name)) stack.pop_back();
+        close_implied_elements(stack, token.name);
         auto node = std::make_unique<Node>();
         node->type = NodeType::Element;
         node->name = std::move(token.name);
