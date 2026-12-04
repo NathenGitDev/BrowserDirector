@@ -3,6 +3,7 @@
 #include "browserdirector/js/parser.hpp"
 
 #include <cstddef>
+#include <functional>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -15,11 +16,12 @@ struct UndefinedValue {};
 struct NullValue {};
 struct ArrayValue;
 struct ObjectValue;
+struct FunctionValue;
 
 class Value {
 public:
     using Storage = std::variant<UndefinedValue, NullValue, bool, double, std::string,
-        std::shared_ptr<ArrayValue>, std::shared_ptr<ObjectValue>>;
+        std::shared_ptr<ArrayValue>, std::shared_ptr<ObjectValue>, std::shared_ptr<FunctionValue>>;
 
     Value() : data_(UndefinedValue{}) {}
     explicit Value(NullValue value) : data_(value) {}
@@ -37,17 +39,22 @@ public:
 
     static Value array();
     static Value object();
+    static Value function(std::function<Value(const std::vector<Value>&)> callback);
+    [[nodiscard]] bool is_function() const;
+    [[nodiscard]] Value call(const std::vector<Value>& arguments) const;
     [[nodiscard]] Value get(const std::string& key) const;
     void set(const std::string& key, Value value);
 
 private:
     explicit Value(std::shared_ptr<ArrayValue> value) : data_(std::move(value)) {}
     explicit Value(std::shared_ptr<ObjectValue> value) : data_(std::move(value)) {}
+    explicit Value(std::shared_ptr<FunctionValue> value) : data_(std::move(value)) {}
     Storage data_;
 };
 
 struct ArrayValue { std::vector<Value> elements; };
 struct ObjectValue { std::unordered_map<std::string, Value> properties; };
+struct FunctionValue { std::function<Value(const std::vector<Value>&)> callback; };
 
 struct RuntimeOptions {
     std::size_t maximum_loop_iterations{100'000};
