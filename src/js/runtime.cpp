@@ -9,6 +9,28 @@
 
 namespace browserdirector::js {
 namespace {
+double parse_number_literal(const std::string& source) {
+    std::string text;
+    text.reserve(source.size());
+    for (const char ch : source) if (ch != '_') text.push_back(ch);
+    if (text.size() > 2 && text[0] == '0') {
+        int base = 0;
+        if (text[1] == 'x' || text[1] == 'X') base = 16;
+        else if (text[1] == 'b' || text[1] == 'B') base = 2;
+        else if (text[1] == 'o' || text[1] == 'O') base = 8;
+        if (base != 0) {
+            char* end = nullptr;
+            const auto value = std::strtoull(text.c_str() + 2, &end, base);
+            return end != text.c_str() + 2 && *end == '\0'
+                ? static_cast<double>(value) : std::numeric_limits<double>::quiet_NaN();
+        }
+    }
+    char* end = nullptr;
+    const double value = std::strtod(text.c_str(), &end);
+    return end != text.c_str() && *end == '\0'
+        ? value : std::numeric_limits<double>::quiet_NaN();
+}
+
 bool strict_equal(const Value& left, const Value& right) {
     if (left.storage().index() != right.storage().index()) return false;
     if (const auto* value = std::get_if<bool>(&left.storage()))
@@ -150,12 +172,8 @@ Value Runtime::evaluate(const Expression& expression,
     switch (expression.kind) {
     case ExpressionKind::Identifier:
         return lookup(environment, expression.value);
-    case ExpressionKind::Number: {
-        char* end = nullptr;
-        const double number = std::strtod(expression.value.c_str(), &end);
-        return Value(end != expression.value.c_str() && *end == '\0'
-            ? number : std::numeric_limits<double>::quiet_NaN());
-    }
+    case ExpressionKind::Number:
+        return Value(parse_number_literal(expression.value));
     case ExpressionKind::String: return Value(expression.value);
     case ExpressionKind::Boolean: return Value(expression.value == "true");
     case ExpressionKind::Null: return Value(NullValue{});
@@ -200,6 +218,16 @@ Value Runtime::evaluate(const Expression& expression,
             return Value("object");
         }
         if (expression.value == "void") return Value{};
+        if (expression.value == "++" || expression.value == "--") {
+            if (!expression.children.empty() &&
+                expression.children[0]->kind == ExpressionKind::Identifier) {
+                const auto& name = expression.children[0]->value;
+                const Value next(value.to_number() + (expression.value == "++" ? 1.0 : -1.0));
+                if (!assign(environment, name, next))
+                    report(expression.start, "Unknown variable: " + name);
+                return next;
+            }
+        }
         report(expression.start, "Unary operator is not supported by this runtime stage");
         return {};
     }
