@@ -49,7 +49,7 @@ void close_implied_elements(std::vector<Node*>& stack, std::string_view incoming
             for (std::size_t j = i - 1; j > 0; --j) {
                 const auto& name = stack[j - 1]->name;
                 if (name == "ul" || name == "ol") { in_scope = true; break; }
-                if (name == "div" || name == "body" || name == "html") break;
+                if (name == "html") break;
             }
         } else if (candidate->name == "dt" || candidate->name == "dd") {
             in_scope = false;
